@@ -51,7 +51,7 @@ try{render();
 let ok=0,net=false,ch=0,ldate='',nm=0;const err=[];
 const apply=(h,nav,date,code)=>{if(S!==owner)return;const od=(S.pxd||{})[h.name],nd=date;if(!nd||!(nav>0)||!Number.isFinite(nav))return;if(od&&nd<od){err.push(h.name+': provider NAV older than saved NAV');return}if(!od||nd>=od){if(Math.abs((S.px[h.name]||0)-nav)>1e-9)ch++;setPx(h.name,nav,nd)}if(code)(S.sc=S.sc||{})[h.name]=code;ok++;if(nd>ldate)ldate=nd};
 try{const have=H.filter(h=>S.sc&&S.sc[h.name]),need=H.filter(h=>!(S.sc&&S.sc[h.name])&&(force||Date.now()-((S.nf||{})[h.name]||0)>864e5));
-if(have.length){const R=await Promise.allSettled(have.map(async h=>{const o=await liveGet(S.sc[h.name]),is=S.isin&&S.isin[h.name],mi=[o.meta.isin_growth,o.meta.isin_div_reinvestment].filter(Boolean);if(is&&mi.length&&!mi.includes(is))throw new Error('wrong code');return{h,o}}));
+if(have.length){const R=await Promise.allSettled(have.map(async h=>{const o=await liveGet(S.sc[h.name]),is=S.isin&&S.isin[h.name],mi=[o.meta.isin_growth,o.meta.isin_div_reinvestment].filter(Boolean);if(is&&!mi.includes(is))throw new Error('wrong code');return{h,o}}));
 if(S!==owner)return;
 R.forEach((r,i)=>{if(r.status==='fulfilled')apply(r.value.h,r.value.o.nav,r.value.o.date);else if(r.reason instanceof TypeError||['AbortError','TimeoutError'].includes(r.reason?.name)){net=true;err.push(have[i].name+': NAV request failed');}else{delete S.sc[have[i].name];need.push(have[i])}})}
 if(need.length){const all=await indiaLatest()||await fetchJsonWithTimeout('https://api.mfapi.in/mf/latest',{},25000);if(S!==owner)return;const byI={},byN={};all.forEach(x=>{if(x.isinGrowth)byI[x.isinGrowth]=x;if(x.isinDivReinvestment)byI[x.isinDivReinvestment]=x;byN[nrm(x.schemeName)]=x});
