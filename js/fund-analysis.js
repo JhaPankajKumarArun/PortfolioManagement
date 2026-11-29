@@ -124,7 +124,6 @@ function ensureFundPeers(n){if(PRBUSY||!document.getElementById('fund-period-com
 
 function terNorm(s){return String(s||'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
 function terBase(s){return terNorm(s).replace(/\s+(?:direct plan (?:direct )?growth(?: option)?|direct growth(?: option)?|growth(?: option)? direct plan|direct plan growth plan)$/,'')}
-function terLatest(rows,id,day){const map=new Map();for(const r of rows){const date=String(r.TER_Date||'').slice(0,10),code=r.NSDLSchemeCode,name=r.Scheme_Name,v=r.D_TER;if(String(r.MF_ID)!==String(id)||!code||!name||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>day||typeof v!=='string'||!/^\d+(?:\.\d+)?$/.test(v)||+v>10)continue;const old=map.get(code);if(!old||date>old.date)map.set(code,{code,name,date,percent:+v});else if(date===old.date&&(old.percent!==+v||old.name!==name))old.conflict=true}return [...map.values()].filter(x=>!x.conflict)}
 function terMatch(rows,name,day){const base=terBase(name);if(base===terNorm(name))return null;const matches=rows.filter(x=>terNorm(x.name)===base&&x.date<=day&&Date.parse(day)-Date.parse(x.date)<=31*86400000);return matches.length===1?matches[0]:null}
 
 const terCache=new Map(),terPending=new Map();let terDirectory=null,terBusy=false,terMessage='';
