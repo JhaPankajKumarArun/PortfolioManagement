@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v206-registration-diagnostics';
+const CACHE_NAME = 'my-portfolio-pwa-v207-update-retry';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
@@ -102,6 +102,7 @@ self.addEventListener('activate',event=>{
 self.addEventListener('fetch',event=>{
  const req=event.request;if(req.method!=='GET')return;
  const url=new URL(req.url);
+ if(req.mode==='navigate'&&url.pathname===new URL('./recovery.html',scope).pathname)return;
  if(shell.has(url.href)||(req.mode==='navigate'&&url.href.startsWith(scope))){
   event.respondWith(caches.open(CACHE_NAME).then(async cache=>(await cache.match(req))||(req.mode==='navigate'?await cache.match(new URL('./index.html',scope).href):null)||Response.error()));
   return;
