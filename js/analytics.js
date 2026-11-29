@@ -185,16 +185,6 @@ function overlapPairSummary(x){
  return `<div style='padding:14px;border-radius:12px;background:rgba(127,127,127,.09);display:grid;gap:10px'><h3 style='margin:0'>Weighted overlap</h3><div style='display:flex;align-items:center;gap:12px;flex-wrap:wrap'><svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' width='120' height='120' style='display:block;width:120px;height:120px;flex:none' role='img' aria-label='${pct.toFixed(2)} percent overlap'><circle cx='60' cy='60' r='46' fill='none' stroke='currentColor' opacity='.15' stroke-width='14'/><circle cx='60' cy='60' r='46' fill='none' stroke='#4385d1' stroke-width='14' stroke-dasharray='${arc*pct/100} ${arc}' transform='rotate(-90 60 60)'/><text x='60' y='65' text-anchor='middle' fill='currentColor' font-size='17' font-weight='700'>${pct.toFixed(2)}%</text></svg><div style='flex:1;min-width:110px'><strong style='font-size:24px'>${pct.toFixed(2)}%</strong><div style='font-size:12px'>Shared equity weight</div><div style='font-size:12px;margin-top:8px'>${(100-pct).toFixed(2)}% remaining NAV weight</div></div></div><small class='mut'>${x.common} common stocks · ${esc(x.date)} · Remaining NAV may include debt and cash.</small></div>`;
 }
 
-function holdingDayChange(h,c){
- const end=S.pxd?.[h.name],start=c?.since;
- if(!c||!Number.isFinite(c.abs)||!Number.isFinite(c.pct)||!end||!start)return "<div class='ur' style='font-size:12px'><span class='mut'>1D change</span><span class='mut'>N/A</span></div>";
- const days=(Date.parse(end)-Date.parse(start))/86400000;
- const label=days===1?'1D change':'Price change';
- const sign=c.abs>0?'+':c.abs<0?'−':'',arrow=c.abs>0?'▲':c.abs<0?'▼':'—';
- const amount='₹'+Math.abs(c.abs).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
- return `<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid rgba(127,127,127,.15)'><div style='display:grid;gap:2px'><small class='mut'>${label}</small><small class='mut' style='font-size:10px'>${esc(fd(start))} → ${esc(fd(end))}</small></div><strong class='${cls(c.abs)}' style='font-size:13px;text-align:right;font-variant-numeric:tabular-nums'>${arrow} ${sign}${amount} (${sign}${Math.abs(c.pct).toFixed(2)}%)</strong></div>`;
-}
-
 function mutualFundHoldingRow(h,c,weight){
  const full=v=>'₹'+Math.round(Math.abs(v)).toLocaleString('en-IN');
  const end=S.pxd?.[h.name],history=(typeof NH!=='undefined'?NH[h.name]?.d:[])||[];c=holdingInvestorChange(h,holdingPeriod);const start=c?.since,days=(Date.parse(end)-Date.parse(start))/86400000;
