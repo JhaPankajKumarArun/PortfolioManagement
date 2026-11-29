@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: '30 13 * * 1-6'
   push:
-    branches: [refactor/modular-architecture]
+    branches: [main]
     paths: [.github/workflows/refresh-benchmark-tri.yml, scripts/refresh_benchmark_tri.py]
 permissions:
   contents: write
@@ -13,26 +13,26 @@ concurrency:
   cancel-in-progress: false
 jobs:
   refresh:
-    if: vars.BENCHMARK_REDISTRIBUTION_ALLOWED == 'true' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || vars.BENCHMARK_REDISTRIBUTION_ALLOWED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refactor/modular-architecture
+          ref: main
       - name: Retrieve and validate official series
         id: retrieve
         env:
           TRI_REDISTRIBUTION_ALLOWED: ${{ vars.BENCHMARK_REDISTRIBUTION_ALLOWED }}
         run: python3 -u scripts/refresh_benchmark_tri.py
       - name: Publish validated public data
-        if: (success() || failure()) && vars.BENCHMARK_REDISTRIBUTION_ALLOWED == 'true'
+        if: success() && vars.BENCHMARK_REDISTRIBUTION_ALLOWED == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/benchmarks/
           if ! git diff --cached --quiet; then
             git commit -m "Refresh official public benchmark TRI"
-            git pull --rebase origin refactor/modular-architecture
-            git push origin HEAD:refactor/modular-architecture
+            git pull --rebase origin main
+            git push origin HEAD:main
           fi
