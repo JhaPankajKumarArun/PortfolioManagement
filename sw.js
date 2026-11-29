@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v198-daily-return-alignment';
+const CACHE_NAME = 'my-portfolio-pwa-v199-reliable-update';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
@@ -67,7 +67,29 @@ const MARKET_CACHE='portfolio-public-market-v1';
 const scope=self.registration.scope;
 const shell=new Set(APP_SHELL.map(p=>new URL(p,scope).href));
 self.addEventListener('install',event=>{
- event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL.map(p=>new Request(new URL(p,scope),{cache:'reload'})))));
+ event.waitUntil((async()=>{
+  const cache=await caches.open(CACHE_NAME);
+  try{
+   // Stage every required asset before allowing activation. Limit concurrency on mobile.
+   for(let i=0;i<APP_SHELL.length;i+=4){
+    const results=await Promise.allSettled(APP_SHELL.slice(i,i+4).map(async path=>{
+     const url=new URL(path,scope);let last;
+     for(let attempt=0;attempt<3;attempt++){
+      try{
+       const response=await fetch(new Request(url,{cache:'reload'}));
+       if(!response.ok||response.type==='opaque')throw new Error('HTTP '+response.status);
+       await cache.put(url.href,response);return;
+      }catch(error){last=error;if(attempt<2)await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));}
+     }
+     throw new Error('Required PWA asset '+path+': '+String(last));
+    }));
+    const failed=results.find(r=>r.status==='rejected');if(failed)throw failed.reason;
+   }
+  }catch(error){
+   console.error('PWA installation failed',error);
+   await caches.delete(CACHE_NAME);throw error;
+  }
+ })());
 });
 self.addEventListener('message',event=>{
  if(event.data?.type==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
