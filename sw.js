@@ -1,5 +1,7 @@
-const CACHE_NAME = 'my-portfolio-pwa-v202-update-stabilization';
+const CACHE_NAME = 'my-portfolio-pwa-v203-offline-pdf';
 const APP_SHELL = [
+  './js/vendor/pdf.min.js',
+  './js/vendor/pdf.worker.min.js',
   './index.html',
   './css/app.css?v=181',
   './js/engines/portfolio.mjs',
@@ -62,7 +64,6 @@ const APP_SHELL = [
 const prefix='my-portfolio-pwa-';
 const MARKET_CACHE='portfolio-public-market-v1';
 const scope=self.registration.scope;
-const optionalAssets=new Set(['./js/vendor/pdf.min.js','./js/vendor/pdf.worker.min.js'].map(p=>new URL(p,scope).href));
 const shell=new Set(APP_SHELL.map(p=>new URL(p,scope).href));
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
@@ -100,9 +101,6 @@ self.addEventListener('activate',event=>{
 self.addEventListener('fetch',event=>{
  const req=event.request;if(req.method!=='GET')return;
  const url=new URL(req.url);
- if(optionalAssets.has(url.href)){
-  event.respondWith((async()=>{const cache=await caches.open(CACHE_NAME);const hit=await cache.match(req);if(hit)return hit;const response=await fetch(req);if(response.ok)try{await cache.put(req,response.clone())}catch{}return response})());return;
- }
  if(shell.has(url.href)||(req.mode==='navigate'&&url.href.startsWith(scope))){
   event.respondWith(caches.open(CACHE_NAME).then(async cache=>(await cache.match(req))||(req.mode==='navigate'?await cache.match(new URL('./index.html',scope).href):null)||Response.error()));
   return;
