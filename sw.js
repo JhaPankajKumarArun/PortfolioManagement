@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v207-update-retry';
+const CACHE_NAME = 'my-portfolio-pwa-v208-visible-update';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
@@ -84,7 +84,7 @@ self.addEventListener('install',event=>{
     }));
     const failed=results.find(r=>r.status==='rejected');if(failed)throw failed.reason;
    }
-   await self.skipWaiting();
+   // Wait for explicit activation or all old clients to close.
   }catch(error){
    console.error('PWA installation failed',error);
    for(const client of await self.clients.matchAll({includeUncontrolled:true}))client.postMessage({type:'PWA_INSTALL_ERROR',message:String(error)});
