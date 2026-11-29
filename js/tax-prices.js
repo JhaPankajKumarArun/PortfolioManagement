@@ -60,7 +60,7 @@ if(need.length&&!net){const all=await fetchJsonWithTimeout('https://api.mfapi.in
 need.forEach(h=>{const is=S.isin&&S.isin[h.name],x=(is&&byI[is])||(!is&&byN[nrm(h.name)]),nav=x?parseFloat(x.nav):0;if(nav>0)apply(h,nav,pd(x.date),x.schemeCode);else{err.push(h.name+' was not found on mfapi.in');if(!is)nm++;(S.nf=S.nf||{})[h.name]=Date.now()}})}
 }catch(e){if(e instanceof TypeError)net=true;else err.push(e&&e.name==='TimeoutError'?'Timed out reaching mfapi.in. Try again':(e.message||'Failed'))}
 if(S!==owner)return;if(ok||!net)S.lvt=Date.now();save();LV={t:Date.now(),ok,err,net,busy:false,ch,nd:ldate,nm};
-}catch{recordError('promise');LV.err=['Refresh could not complete. Check storage and retry.'];LV.ok=0;}finally{LV.busy=false;render()}}
+}catch{recordError('promise');LV.err=['Refresh could not complete. Check storage and retry.'];LV.ok=0;}finally{try{if(S===owner&&force)await navhLoad(true)}catch(e){recordError('promise')}finally{LV.busy=false;render()}}}
 
 function taxProfilePanel(fy){
  const holdings=[...new Map(S.tx.filter(t=>t.type==='mf'||t.type==='stock'&&/etf|bees/i.test(t.name)).map(t=>[JSON.stringify([t.type,t.name]),t])).values()];
