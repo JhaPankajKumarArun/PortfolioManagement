@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v200-update-recovery';
+const CACHE_NAME = 'my-portfolio-pwa-v201-nav-recovery';
 const APP_SHELL = [
   './index.html',
   './css/app.css?v=181',
