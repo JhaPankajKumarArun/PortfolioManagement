@@ -18,12 +18,15 @@ async function navhLoad(force=true){
  const worker=async()=>{while(q.length&&S===owner){const h=q.shift(),c=S.sc?.[h.name];try{
  if(!c)throw Error('Unmapped fund');
  await refreshService.refreshManager.run('nav-history:'+c+':'+h.name,async()=>{
- const rows=toRows(await mfJson('https://api.mfapi.in/mf/'+encodeURIComponent(c)+'?startDate=1991-01-01',45000)).filter(r=>r[0]<=today()&&Number.isFinite(r[1])&&r[1]>0);
+ const payload=await mfJson('https://api.mfapi.in/mf/'+encodeURIComponent(c)+'?startDate=1991-01-01',45000);
+ const isin=S.isin?.[h.name],meta=payload.meta||{},ids=[meta.isin_growth,meta.isin_div_reinvestment].filter(Boolean);
+ if(String(meta.scheme_code)!==String(c)|| (isin&&!ids.includes(isin)))throw Error('NAV history scheme identity mismatch');
+ const rows=toRows(payload).filter(r=>r[0]<=today()&&Number.isFinite(r[1])&&r[1]>0);
  if(!rows.length)throw Error('Empty history');
  if(S!==owner)return;
- const merged=new Map(NH[h.name]?.d||[]);for(const [d,p] of rows)merged.set(d,p);
+ const merged=new Map(NH[h.name]?.d||[]);for(const [d,p] of rows)merged.set(d,p);const currentDate=S.pxd?.[h.name],currentPrice=S.px?.[h.name];if(currentDate&&Number.isFinite(currentPrice)&&currentPrice>0)merged.set(currentDate,currentPrice);
  NH[h.name]={t:Date.now(),d:[...merged].sort((a,b)=>a[0].localeCompare(b[0]))};saveNH();
- const last=rows[rows.length-1];if(last&&(!S.pxd?.[h.name]||last[0]>=S.pxd[h.name]))setPx(h.name,last[1],last[0]);
+ const last=rows[rows.length-1];if(last&&(!S.pxd?.[h.name]||last[0]>S.pxd[h.name]))setPx(h.name,last[1],last[0]);
  },{force:force||historyGap(h),ttl:432e5,baseDelay:60000,maxDelay:600000});
  if(historyDue(h))failed.push(h.name);
  }catch(e){failed.push(h.name)}finally{done++;NHPROG='Checked '+done+' of '+H.length+' funds…';updatePerfUi()}}};
