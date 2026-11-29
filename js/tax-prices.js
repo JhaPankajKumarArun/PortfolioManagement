@@ -54,7 +54,7 @@ try{const have=H.filter(h=>S.sc&&S.sc[h.name]),need=H.filter(h=>!(S.sc&&S.sc[h.n
 if(have.length){const R=await Promise.allSettled(have.map(async h=>{const o=await liveGet(S.sc[h.name]),is=S.isin&&S.isin[h.name],mi=[o.meta.isin_growth,o.meta.isin_div_reinvestment].filter(Boolean);if(is&&mi.length&&!mi.includes(is))throw new Error('wrong code');return{h,o}}));
 if(S!==owner)return;
 R.forEach((r,i)=>{if(r.status==='fulfilled')apply(r.value.h,r.value.o.nav,r.value.o.date);else if(r.reason instanceof TypeError||r.reason?.name==='AbortError')net=true;else{delete S.sc[have[i].name];need.push(have[i])}})}
-if(need.length&&!net){const all=await fetchJsonWithTimeout('https://api.mfapi.in/mf/latest',{},25000);if(S!==owner)return;const byI={},byN={};all.forEach(x=>{if(x.isinGrowth)byI[x.isinGrowth]=x;if(x.isinDivReinvestment)byI[x.isinDivReinvestment]=x;byN[nrm(x.schemeName)]=x});
+if(need.length){const all=await indiaLatest()||await fetchJsonWithTimeout('https://api.mfapi.in/mf/latest',{},25000);if(S!==owner)return;const byI={},byN={};all.forEach(x=>{if(x.isinGrowth)byI[x.isinGrowth]=x;if(x.isinDivReinvestment)byI[x.isinDivReinvestment]=x;byN[nrm(x.schemeName)]=x});
 need.forEach(h=>{const is=S.isin&&S.isin[h.name],x=(is&&byI[is])||(!is&&byN[nrm(h.name)]),nav=x?parseFloat(x.nav):0;if(nav>0)apply(h,nav,pd(x.date),x.schemeCode);else{err.push(h.name+' was not found on mfapi.in');if(!is)nm++;(S.nf=S.nf||{})[h.name]=Date.now()}})}
 }catch(e){if(e instanceof TypeError)net=true;else err.push(e&&e.name==='TimeoutError'?'Timed out reaching mfapi.in. Try again':(e.message||'Failed'))}
 if(S!==owner)return;if(ok||!net)S.lvt=Date.now();save();LV={t:Date.now(),ok,err,net,busy:false,ch,nd:ldate,nm};
