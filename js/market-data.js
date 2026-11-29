@@ -29,7 +29,7 @@ async function navhLoad(force=true){
  }catch(e){failed.push(h.name)}finally{done++;NHPROG='Checked '+done+' of '+H.length+' funds…';updatePerfUi()}}};
  await Promise.all([worker(),worker(),worker()]);
  if(S===owner){save();NHMSG=failed.length?'History still needs attention for '+failed.length+' fund(s): '+failed.join(', '):'Fund history checked successfully.';NHFAIL=failed.length?Date.now():0}
- }finally{NHBUSY=false;updatePerfUi();if(S===owner&&(tab==='data'||tab==='time'||tab==='list'))render()}
+ }finally{NHBUSY=false;updatePerfUi();if(S===owner&&(tab==='home'||tab==='data'||tab==='time'||tab==='list'))render()}
 }
 
 /* Personal Wealth Analytics: local market-data cache and provider adapter. */
