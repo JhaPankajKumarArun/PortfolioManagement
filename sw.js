@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v205-update-lifecycle';
+const CACHE_NAME = 'my-portfolio-pwa-v206-registration-diagnostics';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
