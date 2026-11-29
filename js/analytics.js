@@ -214,7 +214,7 @@ function holdingPeriodChange(history,end,price,units,period){
 }
 
 function holdingInvestorChange(h,period){
- const end=S.pxd?.[h.name];let history=h.type==='mf'?(NH[h.name]?.d||[]):(PWH[h.name]||[]);
+ const end=h.valuation?.date;if(end!==S.pxd?.[h.name]||h.valuation?.estimated)return null;let history=h.type==='mf'?(NH[h.name]?.d||[]):(PWH[h.name]||[]);
  if(period==='1D'&&h.type==='mf'){const prior=S.ppx?.[h.name];if(Array.isArray(prior)&&prior[1]<end&&Number.isFinite(prior[0])&&prior[0]>0&&!history.some(r=>r[0]===prior[1]))history=[...history,[prior[1],prior[0]]].sort((a,b)=>a[0].localeCompare(b[0]));}
  if(!/^\d{4}-\d{2}-\d{2}$/.test(end||'')||!Number.isFinite(h.price)||h.price<=0||!Number.isFinite(h.units)||!holdingPeriods.includes(period))return null;
  const tx=S.tx.filter(t=>t.name===h.name&&t.type===h.type).sort((a,b)=>a.date.localeCompare(b.date));
