@@ -79,6 +79,10 @@ for id,name in names.items():
         tmp.write_text(json.dumps(result,separators=(",",":"))+"\n")
         tmp.replace(path)
         print(id,len(rows),max(rows))
+        summary=os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary,"a") as f:
+                f.write(f"- {name}: {len(rows)} validated TRI observations; {min(rows)} to {max(rows)}. Public publishing permission: {'enabled' if os.environ.get('TRI_REDISTRIBUTION_ALLOWED')=='true' else 'not enabled'}.\\n".replace("\\n","\n"))
     except Exception as e:
         failed.append(id)
         print(id,"FAILED",repr(e),flush=True)
