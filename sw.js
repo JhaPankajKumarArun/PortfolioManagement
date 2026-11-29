@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v208-visible-update';
+const CACHE_NAME = 'my-portfolio-pwa-v209-nav-refresh';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
