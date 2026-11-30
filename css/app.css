@@ -374,3 +374,5 @@ html:has(#holdingOverlap[open]),body:has(#holdingOverlap[open]){overflow:hidden;
 
 body:has(#performance-breakdown-dialog[open])::before{ -webkit-backdrop-filter:none;backdrop-filter:none;visibility:hidden }
 body:has(#performance-breakdown-dialog[open]) #bar{-webkit-backdrop-filter:none;backdrop-filter:none}
+
+.overview .overview-hero .overview-refresh,.holdings-summary .overview-refresh{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:1px solid #ffffff40;border-radius:9px;background:#ffffff18;color:#fff;box-shadow:none}.overview-refresh svg{width:15px;height:15px}.ho-hero-label small{margin-left:auto}.overview-hero .hl{align-items:center}
