@@ -42,14 +42,21 @@ async function navhLoad(force=true){
  const rows=toRows(payload).filter(r=>r[0]<=today()&&Number.isFinite(r[1])&&r[1]>0);
  if(!rows.length)throw Error('Empty history');
  if(S!==owner)return;
- const merged=new Map(NH[h.name]?.d||[]);for(const [d,p] of rows)merged.set(d,p);const currentDate=S.pxd?.[h.name],currentPrice=S.px?.[h.name];if(currentDate&&Number.isFinite(currentPrice)&&currentPrice>0)merged.set(currentDate,currentPrice);
+ const merged=new Map(NH[h.name]?.d||[]);for(const [d,p] of rows)merged.set(d,p);
+ // AMC scheme summary 2022-23: 129220 and 151130 share INF917K01QA1.
+ if(String(c)==='151130'&&isin==='INF917K01QA1'){
+ try{const legacy=await mfJson('https://api.mfapi.in/mf/129220',45000),lm=legacy.meta||{},li=String(lm.isin_growth||'').trim().toUpperCase();
+ if(String(lm.scheme_code)!=='129220'||(li&&li!==isin)||!/emerging businesses/i.test(lm.scheme_name||'')||!/direct/i.test(lm.scheme_name||'')||!/growth/i.test(lm.scheme_name||''))throw Error('Legacy scheme identity mismatch');
+ const old=toRows(legacy).filter(([d,p])=>d<'2022-11-28'&&Number.isFinite(p)&&p>0);if(!old.length)throw Error('Empty legacy history');if(S!==owner)return;for(const [d,p] of old)if(!merged.has(d))merged.set(d,p);
+ }catch(e){failed.push(h.name+' (legacy NAV: '+String(e?.message||e)+')')}
+ }const currentDate=S.pxd?.[h.name],currentPrice=S.px?.[h.name];if(currentDate&&Number.isFinite(currentPrice)&&currentPrice>0)merged.set(currentDate,currentPrice);
  NH[h.name]={t:Date.now(),d:[...merged].sort((a,b)=>a[0].localeCompare(b[0]))};saveNH();
  const last=rows[rows.length-1];if(last&&(!S.pxd?.[h.name]||last[0]>S.pxd[h.name]))setPx(h.name,last[1],last[0]);
  },{force:force||historyGap(h),ttl:432e5,baseDelay:60000,maxDelay:600000});
  if(historyDue(h))failed.push(h.name);
  }catch(e){failed.push(h.name+' ('+String(e?.message||e)+')')}finally{done++;NHPROG='Checked '+done+' of '+H.length+' funds…';updatePerfUi()}}};
  await Promise.all([worker(),worker(),worker()]);
- if(S===owner){save();NHMSG=failed.length?'History still needs attention for '+failed.length+' fund(s): '+failed.join(', '):'Fund history checked successfully.';NHFAIL=failed.length?Date.now():0}
+ if(S===owner){save();const coverage=integrity.historicalCoverage(S,NH,PWH,today());NHMSG=failed.length?'History still needs attention for '+failed.length+' fund(s): '+failed.join(', '):coverage.required>coverage.covered?(coverage.required-coverage.covered)+' historical snapshots still missing.':'Fund history checked successfully.';NHFAIL=failed.length?Date.now():0}
  }finally{NHBUSY=false;updatePerfUi();if(S===owner&&($('#history-quality')||tab==='home'||tab==='data'||tab==='time'||tab==='list'))render()}
 }
 
