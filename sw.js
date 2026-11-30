@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v213-benchmark-diagnostics';
+const CACHE_NAME = 'my-portfolio-pwa-v214-mixed-nav-performance';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
