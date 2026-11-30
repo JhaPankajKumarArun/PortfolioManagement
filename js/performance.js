@@ -67,7 +67,7 @@ function dailyLine(days,key,attrs,selected){
 function dailyBarPlot(days,key,attrs,selected){
  const vals=days.map(x=>x[key]).filter(Number.isFinite),lo=Math.min(0,...vals),hi=Math.max(0,...vals),span=hi-lo||1,step=280/Math.max(1,days.length),y=v=>12+(hi-v)/span*112,zero=y(0);
  const ticks=[hi,lo,0].filter((v,i,a)=>a.indexOf(v)===i);
- return '<div data-daily-bars data-graph-gesture style="touch-action:pan-y;position:relative;width:100%;height:166px"><svg aria-hidden="true" viewBox="0 0 320 140" preserveAspectRatio="none" width="100%" height="140" style="position:absolute;inset:0;pointer-events:none">'+ticks.map(v=>'<line x1="40" x2="320" y1="'+y(v)+'" y2="'+y(v)+'" stroke="currentColor" opacity="'+(v===0?.3:.1)+'"/><text x="36" y="'+(y(v)+3)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".65">'+sg(v)+'</text>').join('')+days.map((x,i)=>{const v=x[key];if(!Number.isFinite(v))return '';return '<rect x="'+(40+i*step+step*.18)+'" y="'+Math.min(zero,y(v))+'" width="'+(step*.64)+'" height="'+Math.max(1,Math.abs(zero-y(v)))+'" rx="1" fill="'+(v<0?'#dc4545':v>0?'#16a36a':'#888')+'"/>'}).join('')+'</svg><div style="position:absolute;inset:0 0 26px 12.5%;display:flex">'+days.map((x,i)=>'<button type="button" '+(x.out?'disabled':attrs(x))+' aria-label="'+fd(x.end)+' '+(Number.isFinite(x[key])?sg(x[key]):'Unavailable')+'" aria-pressed="'+(selected===x.end)+'" style="flex:1;min-width:0;width:auto;margin:0;padding:0 0 4px;border:0;background:transparent;color:inherit;box-shadow:none;display:flex;align-items:flex-end;justify-content:center"></button>').join('')+'</div>'+graphAxisDates(days)+'</div><p class="mut" style="font-size:11px">Tap a date for details · gaps = unavailable</p>';
+ return '<div data-daily-bars data-graph-gesture style="touch-action:pan-y;overflow:hidden;position:relative;width:100%;height:166px"><svg aria-hidden="true" viewBox="0 0 320 140" preserveAspectRatio="none" width="100%" height="140" style="position:absolute;inset:0;pointer-events:none">'+ticks.map(v=>'<line x1="40" x2="320" y1="'+y(v)+'" y2="'+y(v)+'" stroke="currentColor" opacity="'+(v===0?.3:.1)+'"/><text x="36" y="'+(y(v)+3)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".65">'+sg(v)+'</text>').join('')+days.map((x,i)=>{const v=x[key];if(!Number.isFinite(v))return '';return '<rect x="'+(40+i*step+step*.18)+'" y="'+Math.min(zero,y(v))+'" width="'+(step*.64)+'" height="'+Math.max(1,Math.abs(zero-y(v)))+'" rx="1" fill="'+(v<0?'#dc4545':v>0?'#16a36a':'#888')+'"/>'}).join('')+'</svg><div style="position:absolute;inset:0 0 26px 12.5%;display:flex">'+days.map((x,i)=>'<button type="button" '+(x.out?'disabled':attrs(x))+' aria-label="'+fd(x.end)+' '+(Number.isFinite(x[key])?sg(x[key]):'Unavailable')+'" aria-pressed="'+(selected===x.end)+'" style="flex:1;min-width:0;width:auto;margin:0;padding:0 0 4px;border:0;background:transparent;color:inherit;box-shadow:none;display:flex;align-items:flex-end;justify-content:center"></button>').join('')+'</div>'+graphAxisDates(days)+'</div><p class="mut" style="font-size:11px">Tap a date for details · gaps = unavailable</p>';
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-daily-view],[data-daily-graph],[data-graph-zoom]');if(!b)return;
@@ -94,17 +94,18 @@ document.addEventListener('touchstart',e=>{
  if(!el||e.touches.length!==2||!graphWindow||!graphContext)return;
  const rect=el.getBoundingClientRect(),dist=graphTouchDistance(e.touches);
  if(dist<1)return;
- graphPinch={el,dist,ratio:1,anchor:Math.max(0,Math.min(1,((e.touches[0].clientX+e.touches[1].clientX)/2-rect.left-rect.width*.125)/(rect.width*.875))),window:{...graphWindow},r:graphContext.r};
+ graphPinch={el,svg:el.querySelector('svg'),frame:0,dist,ratio:1,anchor:Math.max(0,Math.min(1,((e.touches[0].clientX+e.touches[1].clientX)/2-rect.left-rect.width*.125)/(rect.width*.875))),window:{...graphWindow},r:graphContext.r};
  if(e.cancelable)e.preventDefault();
 },{passive:false});
 document.addEventListener('touchmove',e=>{
  if(!graphPinch||e.touches.length!==2)return;
  if(e.cancelable)e.preventDefault();
- graphPinch.ratio=graphTouchDistance(e.touches)/graphPinch.dist;
+ const p=graphPinch;p.ratio=graphTouchDistance(e.touches)/p.dist;
+ if(!p.frame)p.frame=requestAnimationFrame(()=>{p.frame=0;if(graphPinch!==p||!p.svg)return;p.svg.style.transformOrigin=(12.5+p.anchor*87.5)+'% 50%';p.svg.style.transform='scaleX('+Math.max(.5,Math.min(4,p.ratio))+')';});
 },{passive:false});
 document.addEventListener('touchend',e=>{
  if(!graphPinch||e.touches.length>=2)return;
- const p=graphPinch;graphPinch=null;graphSuppressClick=Date.now()+450;
+ const p=graphPinch;graphPinch=null;if(p.frame)cancelAnimationFrame(p.frame);if(p.svg)p.svg.style.transform='';graphSuppressClick=Date.now()+450;
  if(e.cancelable)e.preventDefault();
  if(Math.abs(p.ratio-1)<.05||graphWindow?.id!==p.window.id)return;
  const span=Math.round((Date.parse(p.window.end)-Date.parse(p.window.start))/86400000),total=Math.round((Date.parse(p.r.end)-Date.parse(p.r.start))/86400000),offset=Math.round((Date.parse(p.window.start)-Date.parse(p.r.start))/86400000);
@@ -113,7 +114,7 @@ document.addEventListener('touchend',e=>{
  const root=p.el.closest('[data-overview-calendar]')||p.el.closest('[data-perf-dialog-content]');
  const refresh=root?.querySelector('[data-graph-zoom]');if(refresh){const old=refresh.dataset.graphZoom;refresh.dataset.graphZoom='refresh';refresh.dispatchEvent(new MouseEvent('click',{bubbles:true}));refresh.dataset.graphZoom=old;}
 },{passive:false});
-document.addEventListener('touchcancel',()=>{graphPinch=null},{passive:true});
+document.addEventListener('touchcancel',()=>{const p=graphPinch;graphPinch=null;if(p?.frame)cancelAnimationFrame(p.frame);if(p?.svg)p.svg.style.transform=''},{passive:true});
 document.addEventListener('click',e=>{if(e.isTrusted&&Date.now()<graphSuppressClick&&e.target.closest('[data-graph-gesture]')){e.preventDefault();e.stopImmediatePropagation()}},true);
 function overviewGainCalendar(C,r,k,gain,ser,requestedMonth){
  const month=requestedMonth||r.end.slice(0,7),date=new Date(month+'-01T00:00:00Z'),y=date.getUTCFullYear(),m=date.getUTCMonth(),count=new Date(Date.UTC(y,m+1,0)).getUTCDate(),days=[];
