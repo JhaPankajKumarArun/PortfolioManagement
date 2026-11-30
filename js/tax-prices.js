@@ -60,7 +60,7 @@ need.forEach(h=>{const is=S.isin&&S.isin[h.name],x=(is&&byI[is])||(!is&&byN[nrm(
 // Cross-check mapped funds too; prefer newer verified published dates.
 const checks=await Promise.allSettled([
  fetchJsonWithTimeout('https://api.mfapi.in/mf/latest?fresh='+Date.now(),{cache:'no-store'},25000),
- (async()=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const r=await fetch('https://portal.amfiindia.com/spages/NAVAll.txt',{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error('Official AMFI HTTP '+r.status);const rows=(await r.text()).split(/\r?\n/).map(l=>l.split(';').map(v=>v.trim())).filter(c=>/^\d+$/.test(c[0])&&Number(c[4])>0&&pd(c[5])).map(c=>({schemeCode:c[0],isinGrowth:c[1],isinDivReinvestment:c[2],nav:c[4],date:c[5],official:true}));if(!rows.length)throw Error('Invalid AMFI response');return rows}finally{clearTimeout(timer)}})()
+ amfiProvider.amfiLatest(pd)
 ]);if(S!==owner)return;
 if(checks[1].status==='rejected')err.push('Official AMFI unavailable: '+String(checks[1].reason?.message||checks[1].reason));
 const catalog=checks.flatMap(x=>x.status==='fulfilled'&&Array.isArray(x.value)?x.value:[]);
