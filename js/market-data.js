@@ -1,14 +1,14 @@
 const NHK='portfolio-navh-v1';let NH={},NHBUSY=false,NHMSG='',NHFAIL=0,NHPROG='',pf={mode:'gain',sel:'1M',from:''};try{NH=JSON.parse(localStorage.getItem(NHK))||{}}catch(e){}
 const saveNH=()=>{try{localStorage.setItem(NHK,JSON.stringify(NH))}catch(e){NHMSG='Couldn’t save NAV history on this device.'}};
 const mfHeld=C=>C.open.filter(h=>{const t=S.tx.find(x=>x.name===h.name);return t&&t.type==='mf'&&S.isin&&S.isin[h.name]});
-function updatePerfUi(){const w=$('#pfw'),daily=$('#overview-day-change');if(!w&&!daily)return;const C=calc();if(w)w.innerHTML=tab==='home'?overviewPerformance(C):perfBody(C);if(daily)daily.innerHTML=overviewDayChange(C)}
+function updatePerfUi(){const card=$('#history-quality');if(card){const status=card.querySelector('[role=status]'),button=card.querySelector('[data-a=navhgo]');if(status)status.textContent=NHBUSY?NHPROG:NHMSG;if(button){button.disabled=NHBUSY;button.textContent=NHBUSY?'Downloading NAV history…':'Retry fund NAV history'}}const w=$('#pfw'),daily=$('#overview-day-change');if(!w&&!daily)return;const C=calc();if(w)w.innerHTML=tab==='home'?overviewPerformance(C):perfBody(C);if(daily)daily.innerHTML=overviewDayChange(C)}
 // Recover missing history per fund; successful downloads survive other failures.
-const historyTargets=()=>[...new Set(S.tx.filter(t=>t.type==='mf'&&t.date<=today()).map(t=>t.name))].map(name=>({name})).filter(h=>S.isin?.[h.name]||S.sc?.[h.name]);
+const historyTargets=()=>[...new Set(S.tx.filter(t=>t.type==='mf'&&t.date<=today()).map(t=>t.name))].map(name=>({name}));
 const historyGap=h=>{const rows=NH[h.name]?.d||[],end=S.pxd?.[h.name];return !rows.length||!!end&&(!rows.some(([d])=>d===end)||!rows.some(([d])=>d<end&&Date.parse(end)-Date.parse(d)<=7*86400000))};
 const historyDue=h=>historyGap(h)||Date.now()-(NH[h.name]?.t||0)>432e5;
 async function navhLoad(force=true){
- if(NHBUSY||navigator.onLine===false)return;
- const H=historyTargets().filter(h=>force||historyDue(h));if(!H.length)return;
+ if(NHBUSY){updatePerfUi();return}if(navigator.onLine===false){NHMSG='You are offline. Connect to the internet and retry.';updatePerfUi();return}
+ const H=historyTargets().filter(h=>force||historyDue(h));if(!H.length){NHMSG='No fund history requires refresh.';updatePerfUi();return}
  NHBUSY=true;NHMSG='';NHPROG='Finding your funds…';updatePerfUi();
  const owner=S,failed=[];let done=0;
  try{
@@ -16,7 +16,7 @@ async function navhLoad(force=true){
  if(need.length){try{const all=await mfJson('https://api.mfapi.in/mf/latest'),byI=new Map();for(const x of all){if(x.isinGrowth)byI.set(x.isinGrowth,x.schemeCode);if(x.isinDivReinvestment)byI.set(x.isinDivReinvestment,x.schemeCode)}if(S!==owner)return;for(const h of need){const c=byI.get(S.isin?.[h.name]);if(c)(S.sc=S.sc||{})[h.name]=c}}catch(e){/* known codes can still be recovered */}}
  const q=H.slice();
  const worker=async()=>{while(q.length&&S===owner){const h=q.shift(),c=S.sc?.[h.name];try{
- if(!c)throw Error('Unmapped fund');
+ if(!c)throw Error('No verified AMFI code / ISIN mapping');
  await refreshService.refreshManager.run('nav-history:'+c+':'+h.name,async()=>{
  const payload=await mfJson('https://api.mfapi.in/mf/'+encodeURIComponent(c)+'?startDate=1991-01-01',45000);
  const isin=S.isin?.[h.name],meta=payload.meta||{},ids=[meta.isin_growth,meta.isin_div_reinvestment].filter(Boolean);
@@ -29,10 +29,10 @@ async function navhLoad(force=true){
  const last=rows[rows.length-1];if(last&&(!S.pxd?.[h.name]||last[0]>S.pxd[h.name]))setPx(h.name,last[1],last[0]);
  },{force:force||historyGap(h),ttl:432e5,baseDelay:60000,maxDelay:600000});
  if(historyDue(h))failed.push(h.name);
- }catch(e){failed.push(h.name)}finally{done++;NHPROG='Checked '+done+' of '+H.length+' funds…';updatePerfUi()}}};
+ }catch(e){failed.push(h.name+' ('+String(e?.message||e)+')')}finally{done++;NHPROG='Checked '+done+' of '+H.length+' funds…';updatePerfUi()}}};
  await Promise.all([worker(),worker(),worker()]);
  if(S===owner){save();NHMSG=failed.length?'History still needs attention for '+failed.length+' fund(s): '+failed.join(', '):'Fund history checked successfully.';NHFAIL=failed.length?Date.now():0}
- }finally{NHBUSY=false;updatePerfUi();if(S===owner&&(tab==='home'||tab==='data'||tab==='time'||tab==='list'))render()}
+ }finally{NHBUSY=false;updatePerfUi();if(S===owner&&($('#history-quality')||tab==='home'||tab==='data'||tab==='time'||tab==='list'))render()}
 }
 
 /* Personal Wealth Analytics: local market-data cache and provider adapter. */
