@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v250-history-coverage';
+const CACHE_NAME = 'my-portfolio-pwa-v251-performance-switches';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
