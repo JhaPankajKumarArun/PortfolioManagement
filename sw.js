@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v233-single-line-holdings';
+const CACHE_NAME = 'my-portfolio-pwa-v234-daily-holding-return';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
