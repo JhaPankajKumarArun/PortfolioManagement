@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v220-compact-daily-list';
+const CACHE_NAME = 'my-portfolio-pwa-v221-restore-performance-analytics';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
