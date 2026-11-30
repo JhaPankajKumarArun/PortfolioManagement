@@ -34,14 +34,18 @@ function calendarCashFlows(p,short){
 }
 let dailyView='calendar';
 let dailyGraphType='line';
-function dailyViewToggle(){return '<div class="seg" style="margin:10px 0">'+['calendar','graph'].map(v=>'<button type="button" data-daily-view="'+v+'" class="'+(dailyView===v?'on':'')+'" aria-pressed="'+(dailyView===v)+'">'+(v==='calendar'?'Calendar':'Graph')+'</button>').join('')+'</div>'}
+function performanceToggle(attr,left,right,active,leftLabel,rightLabel,extra=''){
+ const on=active===right;
+ return '<div class="performance-toggle '+extra+'" style="display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0;font-size:12px"><span style="font-weight:'+(on?'400':'650')+'">'+leftLabel+'</span><button type="button" role="switch" aria-label="'+leftLabel+' or '+rightLabel+'" aria-checked="'+on+'" '+attr+'="'+(on?left:right)+'" style="position:relative;flex:none;width:44px;height:26px;min-height:26px;margin:0;padding:0;border:0;border-radius:20px;background:'+(on?'var(--c1,#24543d)':'var(--line)')+';box-shadow:none"><span style="position:absolute;top:3px;left:'+(on?21:3)+'px;width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;pointer-events:none"></span></button><span style="font-weight:'+(on?'650':'400')+'">'+rightLabel+'</span></div>';
+}
+function dailyViewToggle(){return performanceToggle('data-daily-view','calendar','graph',dailyView,'Calendar','Graph')}
 function graphPeriodDays(C,r,gain,ser,key){
  const days=[],total=Math.round((Date.parse(r.end)-Date.parse(r.start))/86400000),stride=Math.max(1,Math.ceil(total/90));
  for(let start=r.start;start<r.end;){const next=dayAdd(start,stride),end=next>r.end?r.end:next,p=perfCalc(C,start,end,ser);days.push({start,end,i:end.slice(5),p,[key]:p.hist?null:gain?p.gain:p.vch});start=end;}
  return days;
 }
 function dailyBars(days,key,attrs,selected){
- const toggle='<p class="mut" style="font-size:11px">'+(days.some(x=>x.start&&dayAdd(x.start,1)!==x.end)?'Grouped interval changes · tap for interval end date':'Daily changes')+'</p><div class="seg daily-chart-selector" style="margin:6px 0">'+['line','bar'].map(v=>'<button type="button" data-daily-graph="'+v+'" class="'+(dailyGraphType===v?'on':'')+'" aria-pressed="'+(dailyGraphType===v)+'">'+(v==='line'?'Line chart':'Bar chart')+'</button>').join('')+'</div>';
+ const toggle='<p class="mut" style="font-size:11px">'+(days.some(x=>x.start&&dayAdd(x.start,1)!==x.end)?'Grouped interval changes · tap for interval end date':'Daily changes')+'</p>'+performanceToggle('data-daily-graph','line','bar',dailyGraphType,'Line chart','Bar chart','daily-chart-selector');
  const valid=days.filter(x=>Number.isFinite(x[key]));return '<p class="mut" style="font-size:11px">'+valid.length+' / '+days.length+' intervals available'+(valid.length<days.length?' · Missing historical prices are not plotted':'')+'</p><p class="mut" style="font-size:11px">'+(days.length?fd(days[0].start||days[0].end)+' – '+fd(days.at(-1).end):'No data')+'</p>'+toggle+(dailyGraphType==='line'?dailyLine(days,key,attrs,selected):dailyBarPlot(days,key,attrs,selected));
 }
 function graphAxisDates(days){
