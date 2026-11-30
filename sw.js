@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v263-overlap-help';
+const CACHE_NAME = 'my-portfolio-pwa-v264-unified-overlap';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
