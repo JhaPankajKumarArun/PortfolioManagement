@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v227-refined-day-detail';
+const CACHE_NAME = 'my-portfolio-pwa-v228-holding-reconciliation';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
