@@ -376,3 +376,10 @@ body:has(#performance-breakdown-dialog[open])::before{ -webkit-backdrop-filter:n
 body:has(#performance-breakdown-dialog[open]) #bar{-webkit-backdrop-filter:none;backdrop-filter:none}
 
 .overview .overview-hero .overview-refresh,.holdings-summary .overview-refresh{display:grid;place-items:center;flex:none;width:32px;height:32px;padding:0;border:1px solid #ffffff40;border-radius:9px;background:#ffffff18;color:#fff;box-shadow:none}.overview-refresh svg{width:15px;height:15px}.ho-hero-label small{margin-left:auto}.overview-hero .hl{align-items:center}
+
+/* Compact graph controls, scoped to graph mode */
+[data-overview-calendar]:has(.daily-chart-selector) .mut,#performance-breakdown-dialog .daily-chart-selector~p.mut{font-size:11px!important;line-height:1.45}
+.daily-chart-selector.seg{padding:3px!important;min-height:0!important;border-radius:9px!important}
+.daily-chart-selector.seg button{font-size:11px!important;min-height:30px!important;height:30px!important;padding:4px 8px!important;border-radius:7px!important}
+[data-overview-calendar]:has(.daily-chart-selector)>div:has([data-overview-month]) strong{font-size:13px}
+html[data-privacy="amounts"] svg text,html[data-privacy="full"] svg text{visibility:hidden}
