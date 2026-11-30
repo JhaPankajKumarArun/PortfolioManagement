@@ -60,12 +60,13 @@ need.forEach(h=>{const is=S.isin&&S.isin[h.name],x=(is&&byI[is])||(!is&&byN[nrm(
 // Cross-check mapped funds too; prefer newer verified published dates.
 const checks=await Promise.allSettled([
  fetchJsonWithTimeout('https://api.mfapi.in/mf/latest?fresh='+Date.now(),{cache:'no-store'},25000),
- fetch('./data/amfi-nav.txt?fresh='+Date.now(),{cache:'no-store'}).then(async r=>{if(!r.ok)throw Error('AMFI snapshot HTTP '+r.status);return (await r.text()).split(/\r?\n/).map(l=>l.split(';')).filter(c=>/^\d+$/.test(c[0])).map(c=>({schemeCode:c[0],isinGrowth:c[1],isinDivReinvestment:c[2],nav:c[4],date:c[5]}))})
+ (async()=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);try{const r=await fetch('https://portal.amfiindia.com/spages/NAVAll.txt',{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error('Official AMFI HTTP '+r.status);const rows=(await r.text()).split(/\r?\n/).map(l=>l.split(';').map(v=>v.trim())).filter(c=>/^\d+$/.test(c[0])&&Number(c[4])>0&&pd(c[5])).map(c=>({schemeCode:c[0],isinGrowth:c[1],isinDivReinvestment:c[2],nav:c[4],date:c[5],official:true}));if(!rows.length)throw Error('Invalid AMFI response');return rows}finally{clearTimeout(timer)}})()
 ]);if(S!==owner)return;
+if(checks[1].status==='rejected')err.push('Official AMFI unavailable: '+String(checks[1].reason?.message||checks[1].reason));
 const catalog=checks.flatMap(x=>x.status==='fulfilled'&&Array.isArray(x.value)?x.value:[]);
 for(const h of H){const code=String(S.sc?.[h.name]||''),id=String(S.isin?.[h.name]||'').trim().toUpperCase();if(!code)continue;
-const candidates=catalog.filter(x=>String(x.schemeCode??x.scheme_code)===code&&(!id||[x.isinGrowth,x.isinDivReinvestment,x.isin_growth,x.isin_div_reinvestment].some(v=>String(v||'').trim().toUpperCase()===id))).map(x=>[pd(x.date),Number(x.nav)]).filter(([d,p])=>d&&d<=today()&&Number.isFinite(p)&&p>0).sort((a,b)=>b[0].localeCompare(a[0]));
-const best=candidates[0];if(!best)continue;const [d,p]=best;if(d>(S.pxd?.[h.name]||'')){setPx(h.name,p,d);ch++;if(d>ldate)ldate=d;const m=new Map(NH[h.name]?.d||[]);m.set(d,p);NH[h.name]={...(NH[h.name]||{}),d:[...m].sort((a,b)=>a[0].localeCompare(b[0]))};}}
+const candidates=catalog.filter(x=>String(x.schemeCode??x.scheme_code)===code&&(!id||[x.isinGrowth,x.isinDivReinvestment,x.isin_growth,x.isin_div_reinvestment].some(v=>String(v||'').trim().toUpperCase()===id))).map(x=>[pd(x.date),Number(x.nav),!!x.official]).filter(([d,p])=>d&&d<=today()&&Number.isFinite(p)&&p>0).sort((a,b)=>b[0].localeCompare(a[0]));
+const best=candidates.sort((a,b)=>b[0].localeCompare(a[0])||Number(b[2])-Number(a[2]))[0];if(!best)continue;const [d,p,official]=best;if(d>(S.pxd?.[h.name]||'')||(official&&d===S.pxd?.[h.name]&&p!==S.px?.[h.name])){setPx(h.name,p,d);ch++;if(d>ldate)ldate=d;const m=new Map(NH[h.name]?.d||[]);m.set(d,p);NH[h.name]={...(NH[h.name]||{}),d:[...m].sort((a,b)=>a[0].localeCompare(b[0]))};}}
 saveNH();
 if(S!==owner)return;if(!names&&ok===H.length&&!net)S.lvt=Date.now();save();LV={t:Date.now(),ok,err,net,busy:false,ch,nd:ldate,nm};
 }catch{recordError('promise');LV.err=['Refresh could not complete. Check storage and retry.'];LV.ok=0;}finally{try{if(S===owner&&force&&!names)await navhLoad(false)}catch(e){recordError('promise')}finally{LV.busy=false;render()}}}
