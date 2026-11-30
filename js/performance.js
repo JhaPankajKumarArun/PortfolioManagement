@@ -39,14 +39,19 @@ function performanceToggle(attr,left,right,active,leftLabel,rightLabel,extra='')
  return '<div class="performance-toggle '+extra+'" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0;font-size:12px;min-height:44px"><span style="font-weight:600">'+(extra?'Chart type':'View')+'</span><div style="display:flex;align-items:center;gap:7px"><span style="font-weight:'+(on?'400':'650')+'">'+leftLabel+'</span><button type="button" role="switch" aria-label="'+rightLabel+' view" aria-checked="'+on+'" '+attr+'="'+(on?left:right)+'" style="position:relative;flex:none;width:44px;height:44px;min-height:44px;margin:0;padding:0;border:0;background:transparent;box-shadow:none"><span style="position:absolute;top:9px;left:0;width:44px;height:26px;border-radius:20px;background:'+(on?'var(--c1,#24543d)':'var(--line)')+';pointer-events:none"><span style="position:absolute;top:3px;left:'+(on?21:3)+'px;width:20px;height:20px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003"></span></span></button><span style="font-weight:'+(on?'650':'400')+'">'+rightLabel+'</span></div></div>';
 }
 function dailyViewToggle(){return performanceToggle('data-daily-view','calendar','graph',dailyView,'Calendar','Graph')}
+let graphWindow=null,graphContext=null;
 function graphPeriodDays(C,r,gain,ser,key){
+ const id=r.start+'|'+r.end+'|'+gain+'|'+key;
+ if(graphWindow?.id!==id)graphWindow={id,start:r.start,end:r.end};
+ graphContext={r,key};
+ r={...r,start:graphWindow.start,end:graphWindow.end};
  const days=[],total=Math.round((Date.parse(r.end)-Date.parse(r.start))/86400000),stride=Math.max(1,Math.ceil(total/90));
  for(let start=r.start;start<r.end;){const next=dayAdd(start,stride),end=next>r.end?r.end:next,p=perfCalc(C,start,end,ser);days.push({start,end,i:end.slice(5),p,[key]:p.hist?null:gain?p.gain:p.vch});start=end;}
  return days;
 }
 function dailyBars(days,key,attrs,selected){
  const toggle='<p class="mut" style="font-size:11px">'+(days.some(x=>x.start&&dayAdd(x.start,1)!==x.end)?'Grouped interval changes · tap for interval end date':'Daily changes')+'</p>'+performanceToggle('data-daily-graph','line','bar',dailyGraphType,'Line chart','Bar chart','daily-chart-selector');
- const valid=days.filter(x=>Number.isFinite(x[key]));return '<p class="mut" style="font-size:11px">'+valid.length+' / '+days.length+' intervals available'+(valid.length<days.length?' · Missing historical prices are not plotted':'')+'</p><p class="mut" style="font-size:11px">'+(days.length?fd(days[0].start||days[0].end)+' – '+fd(days.at(-1).end):'No data')+'</p>'+toggle+(dailyGraphType==='line'?dailyLine(days,key,attrs,selected):dailyBarPlot(days,key,attrs,selected));
+ const valid=days.filter(x=>Number.isFinite(x[key]));return '<div style="display:flex;justify-content:flex-end;gap:5px;margin:4px 0">'+[['prev','‹'],['in','＋'],['out','−'],['next','›'],['reset','Reset']].map(([a,t])=>'<button type="button" data-graph-zoom="'+a+'" aria-label="'+({prev:'Pan earlier',next:'Pan later',in:'Zoom in',out:'Zoom out',reset:'Reset zoom'}[a])+'" style="width:auto;min-width:36px;min-height:36px;margin:0;padding:4px 8px;font-size:12px;border:1px solid var(--line);background:transparent;color:inherit;box-shadow:none">'+t+'</button>').join('')+'</div><p class="mut" style="font-size:11px">'+valid.length+' / '+days.length+' intervals available'+(valid.length<days.length?' · Missing historical prices are not plotted':'')+'</p><p class="mut" style="font-size:11px">'+(days.length?fd(days[0].start||days[0].end)+' – '+fd(days.at(-1).end):'No data')+'</p>'+toggle+(dailyGraphType==='line'?dailyLine(days,key,attrs,selected):dailyBarPlot(days,key,attrs,selected));
 }
 function graphAxisDates(days){
  const n=days.length;if(!n)return '';const multiYear=(Date.parse(days.at(-1).end)-Date.parse(days[0].start||days[0].end))/86400000>365;
@@ -65,8 +70,18 @@ function dailyBarPlot(days,key,attrs,selected){
  return '<div data-daily-bars style="position:relative;width:100%;height:166px"><svg aria-hidden="true" viewBox="0 0 320 140" preserveAspectRatio="none" width="100%" height="140" style="position:absolute;inset:0;pointer-events:none">'+ticks.map(v=>'<line x1="40" x2="320" y1="'+y(v)+'" y2="'+y(v)+'" stroke="currentColor" opacity="'+(v===0?.3:.1)+'"/><text x="36" y="'+(y(v)+3)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".65">'+sg(v)+'</text>').join('')+days.map((x,i)=>{const v=x[key];if(!Number.isFinite(v))return '';return '<rect x="'+(40+i*step+step*.18)+'" y="'+Math.min(zero,y(v))+'" width="'+(step*.64)+'" height="'+Math.max(1,Math.abs(zero-y(v)))+'" rx="1" fill="'+(v<0?'#dc4545':v>0?'#16a36a':'#888')+'"/>'}).join('')+'</svg><div style="position:absolute;inset:0 0 26px 12.5%;display:flex">'+days.map((x,i)=>'<button type="button" '+(x.out?'disabled':attrs(x))+' aria-label="'+fd(x.end)+' '+(Number.isFinite(x[key])?sg(x[key]):'Unavailable')+'" aria-pressed="'+(selected===x.end)+'" style="flex:1;min-width:0;width:auto;margin:0;padding:0 0 4px;border:0;background:transparent;color:inherit;box-shadow:none;display:flex;align-items:flex-end;justify-content:center"></button>').join('')+'</div>'+graphAxisDates(days)+'</div><p class="mut" style="font-size:11px">Tap a date for details · gaps = unavailable</p>';
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-daily-view],[data-daily-graph]');if(!b)return;
- if(b.dataset.dailyGraph)dailyGraphType=b.dataset.dailyGraph;else dailyView=b.dataset.dailyView;
+ const b=e.target.closest('[data-daily-view],[data-daily-graph],[data-graph-zoom]');if(!b)return;
+ if(b.dataset.graphZoom){
+  if(!graphWindow||!graphContext)return;
+  const {r}=graphContext,span=Math.round((Date.parse(graphWindow.end)-Date.parse(graphWindow.start))/86400000),total=Math.round((Date.parse(r.end)-Date.parse(r.start))/86400000),offset=Math.round((Date.parse(graphWindow.start)-Date.parse(r.start))/86400000),action=b.dataset.graphZoom;
+  let size=span,pos=offset;
+  if(action==='in'){size=Math.max(1,Math.ceil(span/2));pos=offset+Math.floor((span-size)/2)}
+  if(action==='out'){size=Math.min(total,span*2);pos=offset-Math.floor((size-span)/2)}
+  if(action==='prev')pos-=Math.max(1,Math.floor(span/2));
+  if(action==='next')pos+=Math.max(1,Math.floor(span/2));
+  if(action==='reset'){size=total;pos=0}
+  pos=Math.max(0,Math.min(total-size,pos));graphWindow.start=dayAdd(r.start,pos);graphWindow.end=dayAdd(r.start,pos+size);
+ }else if(b.dataset.dailyGraph)dailyGraphType=b.dataset.dailyGraph;else dailyView=b.dataset.dailyView;
  const ctx=performanceDialogContext,d=document.getElementById('performance-breakdown-dialog');
  if(d?.open&&ctx){d.querySelector('[data-perf-dialog-content]').innerHTML=performanceBreakdown(ctx.C,ctx.r,ctx.gain);return}
  const section=b.closest('[data-overview-calendar]'),C=calc(),k=section?.dataset.period,r=perfGet(C,k);
