@@ -62,12 +62,12 @@ function dailyLine(days,key,attrs,selected){
  const vals=days.map(x=>x[key]).filter(Number.isFinite),lo=Math.min(0,...vals),hi=Math.max(0,...vals),span=hi-lo||1,w=320,step=(w-40)/Math.max(1,days.length),y=v=>12+(hi-v)/span*112;
  let path='',prev=false;
  days.forEach((x,i)=>{const v=x[key];if(!Number.isFinite(v)){prev=false;return}path+=(prev?' L':' M')+(40+(i+.5)*step)+' '+y(v);prev=true});
- return '<div style="overflow-x:auto"><div style="position:relative;width:100%;height:166px"><svg aria-hidden="true" viewBox="0 0 320 140" preserveAspectRatio="none" width="100%" height="140" style="position:absolute;inset:0;pointer-events:none">'+[hi,lo,0].filter((v,i,a)=>a.indexOf(v)===i).map(v=>'<line x1="40" x2="320" y1="'+y(v)+'" y2="'+y(v)+'" stroke="currentColor" opacity="'+(v===0?.3:.1)+'"/><text x="36" y="'+(y(v)+3)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".65">'+(document.documentElement.dataset.privacy&&document.documentElement.dataset.privacy!=='visible'?'•••':sg(v))+'</text>').join('')+'<path d="'+path+'" fill="none" stroke="#16a36a" stroke-width="2" stroke-linejoin="round"/>'+days.map((x,i)=>Number.isFinite(x[key])?'<circle cx="'+(40+(i+.5)*step)+'" cy="'+y(x[key])+'" r="2.5" fill="'+(x[key]<0?'#dc4545':'#16a36a')+'"/>':'').join('')+'</svg><div style="position:absolute;inset:0 0 26px 12.5%;display:flex">'+days.map((x,i)=>'<button type="button" '+(x.out?'disabled':attrs(x))+' aria-label="'+fd(x.end)+' '+(Number.isFinite(x[key])?sg(x[key]):'Unavailable')+'" aria-pressed="'+(selected===x.end)+'" style="flex:1;min-width:0;width:auto;margin:0;padding:0 0 4px;border:0;background:transparent;color:inherit;box-shadow:none;display:flex;align-items:flex-end;justify-content:center"></button>').join('')+'</div>'+graphAxisDates(days)+'</div></div><p class="mut" style="font-size:11px">Tap a date for details · gaps = unavailable</p>';
+ return '<div data-graph-gesture style="touch-action:pan-y;overflow:hidden"><div style="position:relative;width:100%;height:166px"><svg aria-hidden="true" viewBox="0 0 320 140" preserveAspectRatio="none" width="100%" height="140" style="position:absolute;inset:0;pointer-events:none">'+[hi,lo,0].filter((v,i,a)=>a.indexOf(v)===i).map(v=>'<line x1="40" x2="320" y1="'+y(v)+'" y2="'+y(v)+'" stroke="currentColor" opacity="'+(v===0?.3:.1)+'"/><text x="36" y="'+(y(v)+3)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".65">'+(document.documentElement.dataset.privacy&&document.documentElement.dataset.privacy!=='visible'?'•••':sg(v))+'</text>').join('')+'<path d="'+path+'" fill="none" stroke="#16a36a" stroke-width="2" stroke-linejoin="round"/>'+days.map((x,i)=>Number.isFinite(x[key])?'<circle cx="'+(40+(i+.5)*step)+'" cy="'+y(x[key])+'" r="2.5" fill="'+(x[key]<0?'#dc4545':'#16a36a')+'"/>':'').join('')+'</svg><div style="position:absolute;inset:0 0 26px 12.5%;display:flex">'+days.map((x,i)=>'<button type="button" '+(x.out?'disabled':attrs(x))+' aria-label="'+fd(x.end)+' '+(Number.isFinite(x[key])?sg(x[key]):'Unavailable')+'" aria-pressed="'+(selected===x.end)+'" style="flex:1;min-width:0;width:auto;margin:0;padding:0 0 4px;border:0;background:transparent;color:inherit;box-shadow:none;display:flex;align-items:flex-end;justify-content:center"></button>').join('')+'</div>'+graphAxisDates(days)+'</div></div><p class="mut" style="font-size:11px">Tap a date for details · gaps = unavailable</p>';
 }
 function dailyBarPlot(days,key,attrs,selected){
  const vals=days.map(x=>x[key]).filter(Number.isFinite),lo=Math.min(0,...vals),hi=Math.max(0,...vals),span=hi-lo||1,step=280/Math.max(1,days.length),y=v=>12+(hi-v)/span*112,zero=y(0);
  const ticks=[hi,lo,0].filter((v,i,a)=>a.indexOf(v)===i);
- return '<div data-daily-bars style="position:relative;width:100%;height:166px"><svg aria-hidden="true" viewBox="0 0 320 140" preserveAspectRatio="none" width="100%" height="140" style="position:absolute;inset:0;pointer-events:none">'+ticks.map(v=>'<line x1="40" x2="320" y1="'+y(v)+'" y2="'+y(v)+'" stroke="currentColor" opacity="'+(v===0?.3:.1)+'"/><text x="36" y="'+(y(v)+3)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".65">'+sg(v)+'</text>').join('')+days.map((x,i)=>{const v=x[key];if(!Number.isFinite(v))return '';return '<rect x="'+(40+i*step+step*.18)+'" y="'+Math.min(zero,y(v))+'" width="'+(step*.64)+'" height="'+Math.max(1,Math.abs(zero-y(v)))+'" rx="1" fill="'+(v<0?'#dc4545':v>0?'#16a36a':'#888')+'"/>'}).join('')+'</svg><div style="position:absolute;inset:0 0 26px 12.5%;display:flex">'+days.map((x,i)=>'<button type="button" '+(x.out?'disabled':attrs(x))+' aria-label="'+fd(x.end)+' '+(Number.isFinite(x[key])?sg(x[key]):'Unavailable')+'" aria-pressed="'+(selected===x.end)+'" style="flex:1;min-width:0;width:auto;margin:0;padding:0 0 4px;border:0;background:transparent;color:inherit;box-shadow:none;display:flex;align-items:flex-end;justify-content:center"></button>').join('')+'</div>'+graphAxisDates(days)+'</div><p class="mut" style="font-size:11px">Tap a date for details · gaps = unavailable</p>';
+ return '<div data-daily-bars data-graph-gesture style="touch-action:pan-y;position:relative;width:100%;height:166px"><svg aria-hidden="true" viewBox="0 0 320 140" preserveAspectRatio="none" width="100%" height="140" style="position:absolute;inset:0;pointer-events:none">'+ticks.map(v=>'<line x1="40" x2="320" y1="'+y(v)+'" y2="'+y(v)+'" stroke="currentColor" opacity="'+(v===0?.3:.1)+'"/><text x="36" y="'+(y(v)+3)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".65">'+sg(v)+'</text>').join('')+days.map((x,i)=>{const v=x[key];if(!Number.isFinite(v))return '';return '<rect x="'+(40+i*step+step*.18)+'" y="'+Math.min(zero,y(v))+'" width="'+(step*.64)+'" height="'+Math.max(1,Math.abs(zero-y(v)))+'" rx="1" fill="'+(v<0?'#dc4545':v>0?'#16a36a':'#888')+'"/>'}).join('')+'</svg><div style="position:absolute;inset:0 0 26px 12.5%;display:flex">'+days.map((x,i)=>'<button type="button" '+(x.out?'disabled':attrs(x))+' aria-label="'+fd(x.end)+' '+(Number.isFinite(x[key])?sg(x[key]):'Unavailable')+'" aria-pressed="'+(selected===x.end)+'" style="flex:1;min-width:0;width:auto;margin:0;padding:0 0 4px;border:0;background:transparent;color:inherit;box-shadow:none;display:flex;align-items:flex-end;justify-content:center"></button>').join('')+'</div>'+graphAxisDates(days)+'</div><p class="mut" style="font-size:11px">Tap a date for details · gaps = unavailable</p>';
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-daily-view],[data-daily-graph],[data-graph-zoom]');if(!b)return;
@@ -87,6 +87,34 @@ document.addEventListener('click',e=>{
  const section=b.closest('[data-overview-calendar]'),C=calc(),k=section?.dataset.period,r=perfGet(C,k);
  if(section&&r&&!r.hist&&!r.mixed)section.outerHTML=overviewGainCalendar(C,r,k,pf.mode==='gain',pxSeries(C),section.dataset.month);
 });
+let graphPinch=null,graphSuppressClick=0;
+function graphTouchDistance(t){return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)}
+document.addEventListener('touchstart',e=>{
+ const el=e.target.closest('[data-graph-gesture]');
+ if(!el||e.touches.length!==2||!graphWindow||!graphContext)return;
+ const rect=el.getBoundingClientRect(),dist=graphTouchDistance(e.touches);
+ if(dist<1)return;
+ graphPinch={el,dist,ratio:1,anchor:Math.max(0,Math.min(1,((e.touches[0].clientX+e.touches[1].clientX)/2-rect.left-rect.width*.125)/(rect.width*.875))),window:{...graphWindow},r:graphContext.r};
+ if(e.cancelable)e.preventDefault();
+},{passive:false});
+document.addEventListener('touchmove',e=>{
+ if(!graphPinch||e.touches.length!==2)return;
+ if(e.cancelable)e.preventDefault();
+ graphPinch.ratio=graphTouchDistance(e.touches)/graphPinch.dist;
+},{passive:false});
+document.addEventListener('touchend',e=>{
+ if(!graphPinch||e.touches.length>=2)return;
+ const p=graphPinch;graphPinch=null;graphSuppressClick=Date.now()+450;
+ if(e.cancelable)e.preventDefault();
+ if(Math.abs(p.ratio-1)<.05||graphWindow?.id!==p.window.id)return;
+ const span=Math.round((Date.parse(p.window.end)-Date.parse(p.window.start))/86400000),total=Math.round((Date.parse(p.r.end)-Date.parse(p.r.start))/86400000),offset=Math.round((Date.parse(p.window.start)-Date.parse(p.r.start))/86400000);
+ const size=Math.max(1,Math.min(total,Math.round(span/Math.max(.1,p.ratio)))),pos=Math.max(0,Math.min(total-size,Math.round(offset+(span-size)*p.anchor)));
+ graphWindow.start=dayAdd(p.r.start,pos);graphWindow.end=dayAdd(p.r.start,pos+size);
+ const root=p.el.closest('[data-overview-calendar]')||p.el.closest('[data-perf-dialog-content]');
+ const refresh=root?.querySelector('[data-graph-zoom]');if(refresh){const old=refresh.dataset.graphZoom;refresh.dataset.graphZoom='refresh';refresh.dispatchEvent(new MouseEvent('click',{bubbles:true}));refresh.dataset.graphZoom=old;}
+},{passive:false});
+document.addEventListener('touchcancel',()=>{graphPinch=null},{passive:true});
+document.addEventListener('click',e=>{if(e.isTrusted&&Date.now()<graphSuppressClick&&e.target.closest('[data-graph-gesture]')){e.preventDefault();e.stopImmediatePropagation()}},true);
 function overviewGainCalendar(C,r,k,gain,ser,requestedMonth){
  const month=requestedMonth||r.end.slice(0,7),date=new Date(month+'-01T00:00:00Z'),y=date.getUTCFullYear(),m=date.getUTCMonth(),count=new Date(Date.UTC(y,m+1,0)).getUTCDate(),days=[];
  const shift=n=>new Date(Date.UTC(y,m+n,1)).toISOString().slice(0,7);
