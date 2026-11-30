@@ -29,6 +29,9 @@ async function navhLoad(force=true){
  if(codes.length===1){(S.sc=S.sc||{})[h.name]=codes[0];if(!id){const ids=[...new Set(matches.map(x=>normId(x.isinGrowth||x.isin_growth)).filter(x=>/^INF[A-Z0-9]{9}$/.test(x)))];if(ids.length===1)(S.isin=S.isin||{})[h.name]=ids[0]}}
  }
  }
+ // Verified public scheme identities: NSE HSBC SSD and NCCL April 2026 circular.
+ const verified=[['hsbcsmallcapfunddirectgrowth','151130','INF917K01QA1'],['pgimindiamidcapfunddirectgrowth','125307','INF663L01DV3'],['pgimindiamidcapopportunitiesfunddirectgrowth','125307','INF663L01DV3']];
+ for(const h of H){if(S.sc?.[h.name])continue;const key=h.name.toLowerCase().replace(/\(\s*formerly[^)]*\)/gi,'').replace(/\b(?:plan|option)\b/g,'').replace(/[^a-z0-9]/g,'');const v=verified.find(x=>x[0]===key);if(!v)continue;const id=String(S.isin?.[h.name]||'').trim().toUpperCase();if(id&&id!==v[2])continue;(S.sc=S.sc||{})[h.name]=v[1];(S.isin=S.isin||{})[h.name]=v[2];}
  const q=H.slice();
  const worker=async()=>{while(q.length&&S===owner){const h=q.shift(),c=S.sc?.[h.name];try{
  if(!c)throw Error('No verified AMFI code / ISIN mapping');
