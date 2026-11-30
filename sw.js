@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v260-breakdown-views';
+const CACHE_NAME = 'my-portfolio-pwa-v261-segmented-tabs';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
