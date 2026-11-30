@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v252-aligned-switches';
+const CACHE_NAME = 'my-portfolio-pwa-v253-breakdown-alignment';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
