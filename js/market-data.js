@@ -21,7 +21,10 @@ async function navhLoad(force=true){
  if(S!==owner)return;
  for(const h of need){
  const id=normId(S.isin?.[h.name]),key=normName(h.name);
- const matches=all.filter(x=>id?[x.isinGrowth,x.isinDivReinvestment,x.isin_growth,x.isin_div_reinvestment].some(v=>normId(v)===id):key&&normName(x.schemeName||x.scheme_name)===key);
+ const exact=all.filter(x=>id&&[x.isinGrowth,x.isinDivReinvestment,x.isin_growth,x.isin_div_reinvestment].some(v=>normId(v)===id));
+ const canonical=x=>normName(x).replace(/midcapopportunitiesfund/g,'midcapfund').replace(/midcapfund/g,'midcapfund').replace(/growth$/,'');
+ const nameMatches=all.filter(x=>{const n=x.schemeName||x.scheme_name||'';return key&&canonical(n)===canonical(h.name)&&/\bgrowth\b/i.test(n)&&!/\bidcw\b|dividend/i.test(n)&&(!id||[x.isinGrowth,x.isinDivReinvestment,x.isin_growth,x.isin_div_reinvestment].some(v=>normId(v)===id))});
+ const matches=exact.length?exact:nameMatches;
  const codes=[...new Set(matches.map(x=>String(x.schemeCode??x.scheme_code??'')).filter(x=>/^\d+$/.test(x)))];
  if(codes.length===1){(S.sc=S.sc||{})[h.name]=codes[0];if(!id){const ids=[...new Set(matches.map(x=>normId(x.isinGrowth||x.isin_growth)).filter(x=>/^INF[A-Z0-9]{9}$/.test(x)))];if(ids.length===1)(S.isin=S.isin||{})[h.name]=ids[0]}}
  }
