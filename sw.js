@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v249-chart-date-axis';
+const CACHE_NAME = 'my-portfolio-pwa-v250-history-coverage';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
