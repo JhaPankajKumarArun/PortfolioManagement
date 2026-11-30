@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v254-chart-zoom';
+const CACHE_NAME = 'my-portfolio-pwa-v255-pinch-zoom';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
