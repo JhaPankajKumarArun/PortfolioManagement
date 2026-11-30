@@ -233,11 +233,11 @@ function dailyHoldingAggregate(targets){
 }
 function dailyHoldingMarkup(targets,showDates=false){
  const r=dailyHoldingAggregate(targets);
- if(!r.count)return '<span>1-day market change · History unavailable</span>';
+ if(!r.count)return '<span>1 day change · History unavailable</span>';
  const direction=r.gain>0?'up':r.gain<0?'down':'flat';
  const complete=r.count===r.total&&r.aligned;
  const note=complete?'Aligned valuation dates':'Partial or mixed-date holding changes and return for covered holdings; not a common-date portfolio return.';
- return `<span class="day-change-label" title="${esc(note)}">1-day market change</span><strong class="day-change-${direction}" title="${esc(note)}">${r.gain>0?'▲ ':r.gain<0?'▼ ':''}${holdingChangeAmount(r.gain)}${r.capital>0?' ('+pc(r.gain/r.capital*100)+')':' (N/A)'}</strong>${!complete?`<small>${r.count<r.total?'Partial · '+r.count+'/'+r.total+' holdings':'Mixed valuation dates'}</small>`:''}${showDates&&r.aligned?`<small>${fd(r.start)} – ${fd(r.end)}</small>`:''}`;
+ return `<span class="day-change-label" title="${esc(note)}">1 day change</span><strong class="day-change-${direction}" title="${esc(note)}">${r.gain>0?'▲ ':r.gain<0?'▼ ':''}${holdingChangeAmount(r.gain)}${r.capital>0?' ('+pc(r.gain/r.capital*100)+')':' (N/A)'}</strong>${!complete?`<small>${r.count<r.total?'Partial · '+r.count+'/'+r.total+' holdings':'Mixed valuation dates'}</small>`:''}${showDates&&r.aligned?`<small>${fd(r.start)} – ${fd(r.end)}</small>`:''}`;
 }
 function holdingSummaryHero(C,L,tot,cost,gain){
  const all=flt==='all',label=all?'PORTFOLIO VALUE':flt==='mf'?'MUTUAL FUNDS':'STOCKS';
