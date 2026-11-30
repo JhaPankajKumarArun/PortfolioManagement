@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v241-privacy';
+const CACHE_NAME = 'my-portfolio-pwa-v242-card-refresh';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
