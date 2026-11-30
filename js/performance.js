@@ -40,8 +40,35 @@ function overviewPerformance(C){const chartSeries=pxSeries(C);
   chart=`<div class="overview-chart"><p class="mut">Portfolio value history (includes cash flows; may use estimated prices)</p><svg viewBox="0 0 320 108" role="img" aria-label="Historical portfolio value, sampled dates; gaps indicate missing valuations"><path d="M8 100H312" stroke="var(--line)" fill="none"/><path d="${path}" stroke="var(--c1)" stroke-width="2.5" fill="none" stroke-linejoin="round"/></svg><div class="overview-heading"><small>${fd(r.start)}</small><small>${fd(r.end||perfEnd())}</small></div>${usable.length<points.length?'<p class="mut">Some chart dates have missing valuations.</p>':''}</div>`;}
   }
  }
- return `<div class="seg"><button data-pm="gain" aria-pressed="${gain}" class="${gain?'on':''}">Market gain</button><button data-pm="value" aria-pressed="${!gain}" class="${gain?'':'on'}">Value change</button></div><div class="overview-periods">${periods.map(p=>`<button data-pp="${p}" aria-pressed="${p===k}" class="${p===k?'on':''}">${p}</button>`).join('')}</div><p class="mut">${gain?'Profit or loss excluding deposits and withdrawals.':'Change in portfolio value including deposits and withdrawals.'} Latest NAV: ${fd(r?.end||perfEnd())}.</p>${valid?`<p class="overview-return ${cls(amount)}">${sg(amount)} <small>${pct==null?'':pc(pct)+(r.lifetime&&gain?' annualized XIRR':'')}</small></p><p class="mut">${fd(r.start)} – ${fd(r.end||perfEnd())}${r.mixed?' · Latest NAV change per holding; dates may differ':''}${r.est?' · Estimated valuation':''}</p>${r.lifetime&&gain?`<div class='ur'><span>Unrealized gain</span><b>${sg(r.unrealized)}</b></div><div class='ur'><span>Realized gain</span><b>${sg(r.realized)}</b></div><div class='ur'><span>Reconciliation difference</span><b>${Math.abs(r.difference)<0.01?'₹0.00':sg(r.difference)}</b></div><p class='mut'>Lifetime profit is net of recorded transaction charges; excludes unrecorded dividends and taxes.</p>`:''}${chart}`:`<p role="status" class="mut">${r?.hist?'Required historical prices are missing.':'Selected period is unavailable for this portfolio.'}</p>`}<button class="btn ghost" data-t="insights">Detailed performance & history ›</button>`;
+ return `<div class="seg"><button data-pm="gain" aria-pressed="${gain}" class="${gain?'on':''}">Market gain</button><button data-pm="value" aria-pressed="${!gain}" class="${gain?'':'on'}">Value change</button></div><div class="overview-periods">${periods.map(p=>`<button data-pp="${p}" aria-pressed="${p===k}" class="${p===k?'on':''}">${p}</button>`).join('')}</div><p class="mut">${gain?'Profit or loss excluding deposits and withdrawals.':'Change in portfolio value including deposits and withdrawals.'} Latest NAV: ${fd(r?.end||perfEnd())}.</p>${valid?`<button type="button" class="overview-return ${cls(amount)}" data-perf-breakdown aria-expanded="false" style="background:none;border:0;padding:0;text-align:left">${sg(amount)} <small>${pct==null?'':pc(pct)+(r.lifetime&&gain?' annualized XIRR':'')} ›</small></button><div data-perf-breakdown-panel hidden></div><p class="mut">${fd(r.start)} – ${fd(r.end||perfEnd())}${r.mixed?' · Latest NAV change per holding; dates may differ':''}${r.est?' · Estimated valuation':''}</p>${r.lifetime&&gain?`<div class='ur'><span>Unrealized gain</span><b>${sg(r.unrealized)}</b></div><div class='ur'><span>Realized gain</span><b>${sg(r.realized)}</b></div><div class='ur'><span>Reconciliation difference</span><b>${Math.abs(r.difference)<0.01?'₹0.00':sg(r.difference)}</b></div><p class='mut'>Lifetime profit is net of recorded transaction charges; excludes unrecorded dividends and taxes.</p>`:''}${chart}`:`<p role="status" class="mut">${r?.hist?'Required historical prices are missing.':'Selected period is unavailable for this portfolio.'}</p>`}<button class="btn ghost" data-t="insights">Detailed performance & history ›</button>`;
 }
 
 function overviewDayChange(C,showDates=true){return dailyHoldingMarkup(C.open,showDates);}
 
+
+function performanceBreakdown(C,r,gain,offset=0){
+ const money=v=>Number.isFinite(v)?sg(v):'Unavailable', metric=x=>gain?x.gain:x.vch;
+ const line=(label,v)=>'<div class="ur"><span>'+esc(label)+'</span><b>'+money(v)+'</b></div>';
+ const rowMarkup=x=>'<div style="padding:8px 0;border-bottom:1px solid var(--line)"><strong>'+esc(x.n)+'</strong>'+line('Opening value',x.v0)+line('Closing value',x.v1)+line('Net investments',x.cf)+line('Market gain',x.gain)+line('Value change',Number.isFinite(x.v0)&&Number.isFinite(x.v1)?x.v1-x.v0:null)+'</div>';
+ let html='<div class="card pad"><strong>Calculation breakdown</strong>'+line('Opening value',r.v0)+line('Net investments',r.cf)+line('Closing value',r.v1)+line('Market gain',r.gain)+line('Value change',r.vch);
+ if(r.mixed){return html+'<p class="mut">Latest individual NAV intervals; dates differ.</p>'+r.rows.map(x=>'<details><summary>'+esc(x.n)+' · '+fd(x.start)+' – '+fd(x.end)+' · '+money(gain?x.gain:x.v1-x.v0)+'</summary>'+rowMarkup(x)+'</details>').join('')+'</div>';}
+ if(r.lifetime)html+='<p class="mut">Lifetime ledger total may differ from historical daily estimates. First-day investments and fees may not be represented in the daily series.</p>';
+ const span=dnum(r.end)-dnum(r.start),ser=pxSeries(C),limit=Math.min(span,offset+31);
+ html+='<p class="mut">Daily '+(gain?'market gain':'value change')+' · newest first. Tap a date for holding contributions. Missing prices are not treated as zero.</p>';
+ let total=0,missing=0;
+ for(let i=offset;i<limit;i++){const end=dayAdd(r.end,-i),start=dayAdd(end,-1),p=perfCalc(C,start,end,ser);if(p.hist){missing++;html+='<div class="ur"><span>'+fd(end)+'</span><b>Unavailable</b></div>';continue;}const amount=metric(p);total+=amount;html+='<details style="padding:8px 0;border-bottom:1px solid var(--line)"><summary>'+fd(end)+' · <b class="'+cls(amount)+'">'+money(amount)+'</b>'+(p.est?' ≈':'')+'</summary>'+line('Opening value',p.v0)+line('Net investments',p.cf)+line('Closing value',p.v1)+p.rows.map(rowMarkup).join('')+'</details>';}
+ html+=line('Displayed daily subtotal',total);
+ if(missing)html+='<p class="mut">'+missing+' day(s) unavailable; subtotal incomplete.</p>';
+ if(offset===0&&limit===span&&!missing)html+=line('Difference from period total',metric(r)-total);
+ if(limit<span)html+='<button class="btn ghost" data-perf-page="'+limit+'">Older days ›</button>';
+ if(offset>0)html+='<button class="btn ghost" data-perf-page="'+Math.max(0,offset-31)+'">‹ Newer days</button>';
+ return html+'</div>';
+}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-perf-breakdown],[data-perf-page]');if(!button)return;
+ const root=button.closest('#pfw')||button.parentElement?.closest('.card');const panel=root?.querySelector('[data-perf-breakdown-panel]');if(!panel)return;
+ const toggle=root.querySelector('[data-perf-breakdown]');
+ if(button===toggle&&!panel.hidden){panel.hidden=true;toggle.setAttribute('aria-expanded','false');return;}
+ const C=calc(),k=['1D','1W','1M','3M','1Y','All'].includes(pf.sel)?pf.sel:'1M',r=perfGet(C,k);if(!r||r.hist)return;
+ panel.innerHTML=performanceBreakdown(C,r,pf.mode==='gain',Number(button.dataset.perfPage||0));panel.hidden=false;toggle?.setAttribute('aria-expanded','true');
+});
