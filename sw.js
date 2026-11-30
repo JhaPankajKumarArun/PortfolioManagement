@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v222-calendar-heatmap';
+const CACHE_NAME = 'my-portfolio-pwa-v223-visual-reconciliation';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
