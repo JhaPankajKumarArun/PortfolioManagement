@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v261-segmented-tabs';
+const CACHE_NAME = 'my-portfolio-pwa-v262-holding-spacing';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
