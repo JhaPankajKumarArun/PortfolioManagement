@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v237-aligned-holdings';
+const CACHE_NAME = 'my-portfolio-pwa-v238-back-button';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
