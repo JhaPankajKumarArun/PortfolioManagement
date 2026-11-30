@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v267-reconciliation-collapse';
+const CACHE_NAME = 'my-portfolio-pwa-v268-cas-import';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
