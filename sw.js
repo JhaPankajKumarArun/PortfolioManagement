@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v257-chart-pan';
+const CACHE_NAME = 'my-portfolio-pwa-v258-metric-toggle';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
