@@ -383,3 +383,6 @@ body:has(#performance-breakdown-dialog[open]) #bar{-webkit-backdrop-filter:none;
 .daily-chart-selector.seg button{font-size:11px!important;min-height:30px!important;height:30px!important;padding:4px 8px!important;border-radius:7px!important}
 [data-overview-calendar]:has(.daily-chart-selector)>div:has([data-overview-month]) strong{font-size:13px}
 html[data-privacy="amounts"] svg text,html[data-privacy="full"] svg text{visibility:hidden}
+
+/* Separate the search field from holding cards without changing card density. */
+#holding-results{margin-top:12px;}
