@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v239-original-back-button';
+const CACHE_NAME = 'my-portfolio-pwa-v240-modal-blur';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
