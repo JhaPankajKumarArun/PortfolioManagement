@@ -47,22 +47,32 @@ function overviewDayChange(C,showDates=true){return dailyHoldingMarkup(C.open,sh
 
 
 function performanceBreakdown(C,r,gain,offset=0){
- const money=v=>Number.isFinite(v)?sg(v):'Unavailable', metric=x=>gain?x.gain:x.vch;
+ const money=v=>Number.isFinite(v)?sg(v):'Unavailable',metric=x=>gain?x.gain:x.vch;
  const line=(label,v)=>'<div class="ur"><span>'+esc(label)+'</span><b>'+money(v)+'</b></div>';
+ const tile=(label,value,style='')=>'<div style="flex:1;min-width:0;padding:12px;border-radius:12px;background:var(--line);'+style+'"><small>'+esc(label)+'</small><div style="font-weight:700;font-size:18px">'+value+'</div></div>';
  const rowMarkup=x=>'<div style="padding:8px 0;border-bottom:1px solid var(--line)"><strong>'+esc(x.n)+'</strong>'+line('Opening value',x.v0)+line('Closing value',x.v1)+line('Net investments',x.cf)+line('Market gain',x.gain)+line('Value change',Number.isFinite(x.v0)&&Number.isFinite(x.v1)?x.v1-x.v0:null)+'</div>';
- let html='<div class="card pad"><strong>Calculation breakdown</strong>'+line('Opening value',r.v0)+line('Net investments',r.cf)+line('Closing value',r.v1)+line('Market gain',r.gain)+line('Value change',r.vch);
- if(r.mixed){return html+'<p class="mut">Latest individual NAV intervals; dates differ.</p>'+r.rows.map(x=>'<details><summary>'+esc(x.n)+' · '+fd(x.start)+' – '+fd(x.end)+' · '+money(gain?x.gain:x.v1-x.v0)+'</summary>'+rowMarkup(x)+'</details>').join('')+'</div>';}
- if(r.lifetime)html+='<p class="mut">Lifetime ledger total may differ from historical daily estimates. First-day investments and fees may not be represented in the daily series.</p>';
- const span=dnum(r.end)-dnum(r.start),ser=pxSeries(C),limit=Math.min(span,offset+31);
- html+='<p class="mut">Daily '+(gain?'market gain':'value change')+' · newest first. Tap a date for holding contributions. Missing prices are not treated as zero.</p>';
+ const k=performanceDialogContext?.k||'1M',pct=gain?r.pct:r.vpct;
+ let html='<div class="overview-periods">'+['1D','1W','1M','3M','1Y','All'].map(p=>'<button data-perf-switch="'+p+'" class="'+(p===k?'on':'')+'" aria-pressed="'+(p===k)+'">'+p+'</button>').join('')+'</div>';
+ html+='<p class="mut">'+(gain?'Market gain':'Value change')+' · '+fd(r.start)+' – '+fd(r.end)+'</p><div class="overview-return '+cls(metric(r))+'">'+money(metric(r))+' <small>'+(Number.isFinite(pct)?pc(pct)+(r.lifetime&&gain?' XIRR':''):'')+'</small></div>';
+ html+='<div style="display:flex;gap:10px;margin:12px 0">'+tile('Opening',cr(r.v0))+tile('Closing',cr(r.v1))+'</div>';
+ html+='<p style="line-height:1.7">'+cr(r.v0)+' '+(r.cf<0?'− ':'+ ')+'<span class="'+cls(r.cf)+'">'+cr(Math.abs(r.cf))+(r.cf<0?' withdrawn':' net invested')+'</span> '+(r.gain<0?'− ':'+ ')+'<span class="'+cls(r.gain)+'">'+cr(Math.abs(r.gain))+' market '+(r.gain<0?'loss':'gain')+'</span> = '+cr(r.v1)+'</p><p class="mut">Value change '+money(r.vch)+' includes net investments and withdrawals.</p>';
+ if(r.mixed)return html+'<p class="mut">Latest individual NAV intervals; dates differ.</p>'+r.rows.map(x=>'<details><summary>'+esc(x.n)+' · '+fd(x.start)+' – '+fd(x.end)+' · '+money(gain?x.gain:x.v1-x.v0)+'</summary>'+rowMarkup(x)+'</details>').join('');
+ if(r.lifetime)html+='<p class="mut">Lifetime ledger total may differ from historical daily estimates.</p>';
+ const span=dnum(r.end)-dnum(r.start),ser=pxSeries(C),limit=Math.min(span,offset+31),days=[];
+ for(let i=offset;i<limit;i++){const end=dayAdd(r.end,-i),p=perfCalc(C,dayAdd(end,-1),end,ser);days.push({end,p,a:p.hist?null:metric(p)});}
+ const valid=days.filter(x=>Number.isFinite(x.a)),best=valid.reduce((a,b)=>!a||b.a>a.a?b:a,null),worst=valid.reduce((a,b)=>!a||b.a<a.a?b:a,null);
+ if(best)html+='<div style="display:flex;gap:10px;margin:14px 0">'+tile('Best day · '+fd(best.end),'<span class="'+cls(best.a)+'">'+money(best.a)+'</span>','background:rgba(22,163,74,.13)')+tile('Worst day · '+fd(worst.end),'<span class="'+cls(worst.a)+'">'+money(worst.a)+'</span>','background:rgba(220,38,38,.12)')+'</div><p class="mut">Best/worst among displayed days only.</p>';
+ const chart=days.slice(0,12).reverse(),max=Math.max(1,...chart.map(x=>Math.abs(x.a||0)));
+ html+='<p class="mut">Daily '+(gain?'market gain':'value change')+' · '+chart.length+' days</p><svg viewBox="0 0 320 120" width="100%" role="img" aria-label="Daily performance chart"><path d="M0 55H320" stroke="currentColor" opacity=".25"/>'+chart.map((x,i)=>{const w=320/chart.length,h=Math.abs(x.a||0)/max*46,y=x.a>=0?55-h:55;return (x.a===null?'': '<rect x="'+(i*w+w*.2)+'" y="'+y+'" width="'+w*.6+'" height="'+Math.max(x.a===0?0:1,h)+'" rx="3" fill="'+(x.a>=0?'#16a36a':'#dc4545')+'"/>')+'<text x="'+(i*w+w/2)+'" y="115" text-anchor="middle" font-size="9" fill="currentColor">'+x.end.slice(-2)+'</text>';}).join('')+'</svg>';
+ html+='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><strong>Days</strong><label style="display:flex;align-items:center;gap:5px;margin:0"><input type="checkbox" data-perf-hide-zero checked style="width:auto">Hide no-change days</label></div>';
  let total=0,missing=0;
- for(let i=offset;i<limit;i++){const end=dayAdd(r.end,-i),start=dayAdd(end,-1),p=perfCalc(C,start,end,ser);if(p.hist){missing++;html+='<div class="ur"><span>'+fd(end)+'</span><b>Unavailable</b></div>';continue;}const amount=metric(p);total+=amount;html+='<details style="padding:8px 0;border-bottom:1px solid var(--line)"><summary>'+fd(end)+' · <b class="'+cls(amount)+'">'+money(amount)+'</b>'+(p.est?' ≈':'')+'</summary>'+line('Opening value',p.v0)+line('Net investments',p.cf)+line('Closing value',p.v1)+p.rows.map(rowMarkup).join('')+'</details>';}
+ for(const {end,p,a} of days){if(a===null){missing++;html+='<div class="ur"><span>'+fd(end)+'</span><b>Unavailable</b></div>';continue;}total+=a;const zero=Math.abs(a)<.005&&!p.est;html+='<details '+(zero?'data-perf-zero hidden':'')+' style="padding:12px 0;border-bottom:1px solid var(--line)"><summary style="cursor:pointer"><span style="display:inline-flex;width:92%;justify-content:space-between;gap:8px"><span>'+fd(end)+'</span><b class="'+cls(a)+'">'+money(a)+(p.est?' ≈':'')+'</b></span></summary>'+line('Opening value',p.v0)+line('Net investments',p.cf)+line('Closing value',p.v1)+p.rows.map(rowMarkup).join('')+'</details>';}
  html+=line('Displayed daily subtotal',total);
  if(missing)html+='<p class="mut">'+missing+' day(s) unavailable; subtotal incomplete.</p>';
  if(offset===0&&limit===span&&!missing)html+=line('Difference from period total',metric(r)-total);
  if(limit<span)html+='<button class="btn ghost" data-perf-page="'+limit+'">Older days ›</button>';
  if(offset>0)html+='<button class="btn ghost" data-perf-page="'+Math.max(0,offset-31)+'">‹ Newer days</button>';
- return html+'</div>';
+ return html;
 }
 let performanceDialogContext=null;
 function closePerformanceDialog(){
@@ -91,3 +101,6 @@ document.addEventListener('click',e=>{
  const {C,r,gain}=performanceDialogContext;
  dialog.querySelector('[data-perf-dialog-content]').innerHTML=performanceBreakdown(C,r,gain,Number(button.dataset.perfPage||0));dialog.scrollTop=0;
 });
+
+document.addEventListener('change',e=>{if(e.target.matches('[data-perf-hide-zero]'))document.querySelectorAll('#performance-breakdown-dialog [data-perf-zero]').forEach(x=>x.hidden=e.target.checked);});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-perf-switch]');if(!b||!performanceDialogContext)return;const d=document.getElementById('performance-breakdown-dialog'),ctx=performanceDialogContext,k=b.dataset.perfSwitch,r=perfGet(ctx.C,k);if(!r||r.hist){d.querySelector('[data-perf-dialog-caption]').textContent=k+' · Historical data unavailable; previous selection retained';return;}Object.assign(ctx,{k,r});d.querySelector('[data-perf-dialog-caption]').textContent=k+' · '+(ctx.gain?'Market gain':'Value change');d.querySelector('[data-perf-dialog-content]').innerHTML=performanceBreakdown(ctx.C,r,ctx.gain);d.scrollTop=0;});
