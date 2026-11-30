@@ -13,13 +13,25 @@ async function navhLoad(force=true){
  const owner=S,failed=[];let done=0;
  try{
  const need=H.filter(h=>!S.sc?.[h.name]);
- if(need.length){try{const all=await mfJson('https://api.mfapi.in/mf/latest'),byI=new Map();for(const x of all){if(x.isinGrowth)byI.set(x.isinGrowth,x.schemeCode);if(x.isinDivReinvestment)byI.set(x.isinDivReinvestment,x.schemeCode)}if(S!==owner)return;for(const h of need){const c=byI.get(S.isin?.[h.name]);if(c)(S.sc=S.sc||{})[h.name]=c}}catch(e){/* known codes can still be recovered */}}
+ if(need.length){
+ const sources=await Promise.allSettled([indiaLatest(),mfJson('https://api.mfapi.in/mf/latest')]);
+ const all=sources.flatMap(x=>x.status==='fulfilled'&&Array.isArray(x.value)?x.value:[]);
+ const normId=x=>String(x||'').trim().toUpperCase();
+ const normName=x=>String(x||'').toLowerCase().replace(/\(\s*formerly[^)]*\)/gi,'').replace(/\b(?:plan|option)\b/g,'').replace(/\bgrowth\s+growth\b/g,'growth').replace(/[^a-z0-9]/g,'');
+ if(S!==owner)return;
+ for(const h of need){
+ const id=normId(S.isin?.[h.name]),key=normName(h.name);
+ const matches=all.filter(x=>id?[x.isinGrowth,x.isinDivReinvestment,x.isin_growth,x.isin_div_reinvestment].some(v=>normId(v)===id):key&&normName(x.schemeName||x.scheme_name)===key);
+ const codes=[...new Set(matches.map(x=>String(x.schemeCode??x.scheme_code??'')).filter(x=>/^\d+$/.test(x)))];
+ if(codes.length===1){(S.sc=S.sc||{})[h.name]=codes[0];if(!id){const ids=[...new Set(matches.map(x=>normId(x.isinGrowth||x.isin_growth)).filter(x=>/^INF[A-Z0-9]{9}$/.test(x)))];if(ids.length===1)(S.isin=S.isin||{})[h.name]=ids[0]}}
+ }
+ }
  const q=H.slice();
  const worker=async()=>{while(q.length&&S===owner){const h=q.shift(),c=S.sc?.[h.name];try{
  if(!c)throw Error('No verified AMFI code / ISIN mapping');
  await refreshService.refreshManager.run('nav-history:'+c+':'+h.name,async()=>{
  const payload=await mfJson('https://api.mfapi.in/mf/'+encodeURIComponent(c)+'?startDate=1991-01-01',45000);
- const isin=S.isin?.[h.name],meta=payload.meta||{},ids=[meta.isin_growth,meta.isin_div_reinvestment].filter(Boolean);
+ const isin=String(S.isin?.[h.name]||'').trim().toUpperCase(),meta=payload.meta||{},ids=[meta.isin_growth,meta.isin_div_reinvestment].filter(Boolean).map(x=>String(x).trim().toUpperCase());
  if(String(meta.scheme_code)!==String(c)|| (isin&&!ids.includes(isin)))throw Error('NAV history scheme identity mismatch');
  const rows=toRows(payload).filter(r=>r[0]<=today()&&Number.isFinite(r[1])&&r[1]>0);
  if(!rows.length)throw Error('Empty history');
