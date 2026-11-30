@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v240-modal-blur';
+const CACHE_NAME = 'my-portfolio-pwa-v241-privacy';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
@@ -23,6 +23,7 @@ const APP_SHELL = [
   './js/engines/sip-optimization.mjs',
   './js/bootstrap.mjs',
   './js/appearance.js',
+  './js/privacy.js',
   './js/features/recovery-ui.mjs',
   './js/features/app-health.mjs',
   './js/core/errors.mjs',
