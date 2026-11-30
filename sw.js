@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v265-disclosure-cleanup';
+const CACHE_NAME = 'my-portfolio-pwa-v266-benchmark-collapse';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
