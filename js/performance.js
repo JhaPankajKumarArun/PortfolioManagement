@@ -33,9 +33,19 @@ function calendarCashFlows(p,short){
  return [[p.moneyIn,'↓','#1769b0','Invested'],[p.moneyOut,'↑','#b65b12','Withdrawn']].filter(([v])=>Number.isFinite(v)&&v>0).map(([v,arrow,color,label])=>'<small title="'+label+' '+cr(v)+'" style="font-size:10px;line-height:1.15;white-space:nowrap;color:'+color+';font-weight:600">'+arrow+short(v).replace(/^\+/,'')+'</small>').join('');
 }
 let dailyView='calendar';
-try{if(localStorage.getItem('performance-daily-view')==='graph')dailyView='graph'}catch{}
+let dailyGraphType='line';
 function dailyViewToggle(){return '<div class="seg" style="margin:10px 0">'+['calendar','graph'].map(v=>'<button type="button" data-daily-view="'+v+'" class="'+(dailyView===v?'on':'')+'" aria-pressed="'+(dailyView===v)+'">'+(v==='calendar'?'Calendar':'Graph')+'</button>').join('')+'</div>'}
 function dailyBars(days,key,attrs,selected){
+ const toggle='<div class="seg" style="margin:8px 0">'+['line','bar'].map(v=>'<button type="button" data-daily-graph="'+v+'" class="'+(dailyGraphType===v?'on':'')+'" aria-pressed="'+(dailyGraphType===v)+'">'+(v==='line'?'Line chart':'Bar chart')+'</button>').join('')+'</div>';
+ return toggle+(dailyGraphType==='line'?dailyLine(days,key,attrs,selected):dailyBarPlot(days,key,attrs,selected));
+}
+function dailyLine(days,key,attrs,selected){
+ const vals=days.map(x=>x[key]).filter(Number.isFinite),lo=Math.min(0,...vals),hi=Math.max(0,...vals),span=hi-lo||1,w=Math.max(320,days.length*19),step=w/Math.max(1,days.length),y=v=>12+(hi-v)/span*132;
+ let path='',prev=false;
+ days.forEach((x,i)=>{const v=x[key];if(!Number.isFinite(v)){prev=false;return}path+=(prev?' L':' M')+((i+.5)*step)+' '+y(v);prev=true});
+ return '<div style="overflow-x:auto"><div style="position:relative;width:'+w+'px;height:180px"><svg aria-hidden="true" width="'+w+'" height="156" style="position:absolute;inset:0;pointer-events:none"><line x1="0" x2="'+w+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="currentColor" opacity=".25"/><path d="'+path+'" fill="none" stroke="#16a36a" stroke-width="2" stroke-linejoin="round"/>'+days.map((x,i)=>Number.isFinite(x[key])?'<circle cx="'+((i+.5)*step)+'" cy="'+y(x[key])+'" r="2.5" fill="'+(x[key]<0?'#dc4545':'#16a36a')+'"/>':'').join('')+'</svg><div style="position:absolute;inset:0;display:flex">'+days.map(x=>'<button type="button" '+(x.out?'disabled':attrs(x))+' aria-label="'+fd(x.end)+' '+(Number.isFinite(x[key])?sg(x[key]):'Unavailable')+'" aria-pressed="'+(selected===x.end)+'" style="flex:1;min-width:0;width:auto;margin:0;padding:0 0 4px;border:0;background:transparent;color:inherit;box-shadow:none;display:flex;align-items:flex-end;justify-content:center"><small style="font-size:10px">'+x.i+'</small></button>').join('')+'</div></div></div><p class="mut" style="font-size:11px">Tap a day for details · gaps indicate unavailable data</p>';
+}
+function dailyBarPlot(days,key,attrs,selected){
  const max=Math.max(1,...days.map(x=>Math.abs(x[key]||0)));
  return '<div data-daily-bars style="overflow-x:auto"><div style="display:flex;gap:3px;min-width:'+Math.max(300,days.length*19)+'px;align-items:stretch">'+days.map(x=>{
  const v=x[key],known=Number.isFinite(v),height=known?Math.max(v===0?1:2,Math.abs(v)/max*72):0;
@@ -43,8 +53,8 @@ function dailyBars(days,key,attrs,selected){
  }).join('')+'</div></div><p class="mut" style="font-size:11px">Tap a bar for daily holding details · blank = unavailable or outside period</p>';
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-daily-view]');if(!b)return;
- dailyView=b.dataset.dailyView;try{localStorage.setItem('performance-daily-view',dailyView)}catch{}
+ const b=e.target.closest('[data-daily-view],[data-daily-graph]');if(!b)return;
+ if(b.dataset.dailyGraph)dailyGraphType=b.dataset.dailyGraph;else dailyView=b.dataset.dailyView;
  const ctx=performanceDialogContext,d=document.getElementById('performance-breakdown-dialog');
  if(d?.open&&ctx){d.querySelector('[data-perf-dialog-content]').innerHTML=performanceBreakdown(ctx.C,ctx.r,ctx.gain);return}
  const section=b.closest('[data-overview-calendar]'),C=calc(),k=section?.dataset.period,r=perfGet(C,k);
