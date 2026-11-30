@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v226-inline-gain-percent';
+const CACHE_NAME = 'my-portfolio-pwa-v227-refined-day-detail';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
