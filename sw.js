@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v279-cas-opening';
+const CACHE_NAME = 'my-portfolio-pwa-v280-cas-opening';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
@@ -111,6 +111,7 @@ self.addEventListener('fetch',event=>{
  // Cache only explicitly public market endpoints; never arbitrary requests.
  const publicMarket=(url.origin===new URL(scope).origin&&['data/amfi-nav.txt','data/disclosures.json'].some(p=>url.href===new URL(p,scope).href))||(url.origin==='https://api.mfapi.in'&&/^\/mf(?:\/latest|\/\d+(?:\/latest)?)?$/.test(url.pathname))||(url.href==='https://portal.amfiindia.com/spages/NAVAll.txt');
  if(!publicMarket)return;
+ if(req.cache==='no-store'||url.searchParams.has('fresh')){event.respondWith(fetch(req));return;}
  // Market data is independent of the versioned application shell.
  event.respondWith((async()=>{const cache=await caches.open(MARKET_CACHE);try{const res=await fetch(req);if(res.ok&&res.type!=='opaque'){try{await cache.put(req,res.clone())}catch{}}return res}catch(e){return (await cache.match(req))||Response.error()}})());
 });
