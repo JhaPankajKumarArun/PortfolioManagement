@@ -8,5 +8,5 @@ const parsed=parseDataHubNav({schema:1,source:'AMFI',data},pd);
 const rows=mergeOfficialNav([old],parsed,pd);
 assert.equal(rows.find(x=>x.schemeCode==='151130').nav,'104.5486');
 assert.equal(rows.find(x=>x.schemeCode==='151130').date,'2020-12-09');
-assert.equal(100*Number(rows.find(x=>x.schemeCode==='151130').nav),10454.86);
+assert.ok(Math.abs(100*Number(rows.find(x=>x.schemeCode==='151130').nav)-10454.86)<1e-8);
 console.log('NAV recovery fixture passed');

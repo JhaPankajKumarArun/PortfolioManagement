@@ -62,9 +62,10 @@ const checks=await Promise.allSettled([
  fetchJsonWithTimeout('https://api.mfapi.in/mf/latest?fresh='+Date.now(),{cache:'no-store'},25000),
  amfiProvider.amfiLatest(pd)
 ]);if(S!==owner)return;
+if(checks[0].status==='rejected')err.push('MFAPI catalog: '+String(checks[0].reason?.message||checks[0].reason));
 if(checks[1].status==='rejected')err.push('Official AMFI unavailable: '+String(checks[1].reason?.message||checks[1].reason));
 const catalog=checks.flatMap(x=>x.status==='fulfilled'&&Array.isArray(x.value)?x.value:[]);
-for(const h of H){const code=String(S.sc?.[h.name]||''),id=String(S.isin?.[h.name]||'').trim().toUpperCase();if(!code&&!id)continue;
+for(const h of H){const code=String(S.sc?.[h.name]||''),id=String(S.isin?.[h.name]||'').trim().toUpperCase();if(!code&&!id){err.push(h.name+': missing verified scheme identity');continue;}
 const candidates=catalog.filter(x=>id?[x.isinGrowth,x.isinDivReinvestment,x.isin_growth,x.isin_div_reinvestment].some(v=>String(v||'').trim().toUpperCase()===id):String(x.schemeCode??x.scheme_code)===code).map(x=>[pd(x.date),Number(x.nav),!!x.official,String(x.schemeCode??x.scheme_code??'')]).filter(([d,p])=>d&&d<=today()&&Number.isFinite(p)&&p>0).sort((a,b)=>b[0].localeCompare(a[0]));
 const best=candidates.sort((a,b)=>b[0].localeCompare(a[0])||Number(b[2])-Number(a[2]))[0];if(!best){err.push(h.name+': no matching catalog NAV (code '+(code||'missing')+', ISIN '+(id||'missing')+')');continue;}const [d,p,official,verifiedCode]=best;if(d<(S.pxd?.[h.name]||''))err.push(h.name+': provider NAV older than saved NAV');if(id&&/^\d+$/.test(verifiedCode))(S.sc=S.sc||{})[h.name]=verifiedCode;if(d>(S.pxd?.[h.name]||'')||(official&&d===S.pxd?.[h.name]&&p!==S.px?.[h.name])){setPx(h.name,p,d);ch++;if(d>ldate)ldate=d;const m=new Map(NH[h.name]?.d||[]);m.set(d,p);NH[h.name]={...(NH[h.name]||{}),d:[...m].sort((a,b)=>a[0].localeCompare(b[0]))};}}
 saveNH();

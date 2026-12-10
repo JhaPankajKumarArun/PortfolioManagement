@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v316-nav-snapshot';
+const CACHE_NAME = 'my-portfolio-pwa-v317-nav-recovery';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
