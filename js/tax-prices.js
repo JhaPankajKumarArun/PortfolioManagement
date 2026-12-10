@@ -49,7 +49,6 @@ document.addEventListener('click',e=>{if(!e.target.closest('[data-a=livego]'))re
 async function liveRefresh(force,names=null){const H=calc().open.filter(h=>{if(names&&!names.includes(h.name))return false;const t=S.tx.find(x=>x.name===h.name);return t&&t.type==='mf'});if(!H.length||LV.busy||navigator.onLine===false)return;if(!force&&(S.sample||Date.now()-(S.lvt||0)<18e5))return;const owner=S;LV.busy=true;LV.bt=Date.now();
 try{render();
 let ok=0,net=false,ch=0,ldate='',nm=0;const err=[];
-const apply=(h,nav,date,code)=>{if(S!==owner)return;const od=(S.pxd||{})[h.name],nd=date;if(!nd||!(nav>0)||!Number.isFinite(nav))return;if(od&&nd<od){return}if(nd>today())return;if(!od||nd>=od){if(Math.abs((S.px[h.name]||0)-nav)>1e-9)ch++;setPx(h.name,nav,nd)}if(code)(S.sc=S.sc||{})[h.name]=code;ok++;if(nd>ldate)ldate=nd};
 // Cross-check mapped funds too; prefer newer verified published dates.
 const checks=await Promise.allSettled([
  fetchJsonWithTimeout('https://api.mfapi.in/mf/latest?fresh='+Date.now(),{cache:'no-store'},25000),
