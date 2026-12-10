@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {calculatePortfolio} from '../js/engines/portfolio.mjs';
+import {fifoLedger} from '../js/engines/ledger.mjs';
+const buy=(folio,units,price)=>({type:'mf',name:'QA Fund',side:'buy',date:'2025-01-01',folio,units,price});
+const sell={...buy('B',50,100),side:'sell',date:'2025-02-01'};
+const tx=[buy('A',100,50),buy('B',200,80),sell];
+const state={tx,px:{'QA Fund':100},pxd:{'QA Fund':'2025-03-01'}};
+const p=calculatePortfolio(state,'2025-03-01');
+assert.equal(p.open[0].units,250);
+assert.equal(p.tc,17000);assert.equal(p.tv,25000);
+assert.equal(p.realized,1000);assert.equal(p.pl,8000);
+assert.equal(p.lifetimeGain,9000);assert.equal(p.reconciliationDifference,0);
+assert.equal(p.netInvested,16000);assert.equal(p.ledgerValid,true);
+assert.equal(p.open[0].sales[0].folio,'B');
+for(const folio of ['','C']){const q=calculatePortfolio({...state,tx:[...tx,{...sell,folio}]},'2025-03-01');assert.equal(q.ledgerValid,false);assert.equal(q.tv,p.tv);assert.equal(q.realized,p.realized);assert.equal(q.xirr,null);}
+const fees=calculatePortfolio({...state,tx:[{...tx[0],fee:10},tx[1],{...sell,fee:5}]},'2025-03-01');
+assert.ok(Math.abs(fees.reconciliationDifference)<1e-8);
+assert.equal(fees.realized,995);
+const before=JSON.stringify(state);calculatePortfolio(state,'2025-03-01');assert.equal(JSON.stringify(state),before);
+console.log('Folio reconciliation fixtures passed');
