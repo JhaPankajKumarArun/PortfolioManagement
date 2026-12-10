@@ -54,7 +54,7 @@ export function reconcilePortfolio(S,C,asOf,comparisons={}){
  }
  for(const p of C.open)if(!ledger.has(JSON.stringify([p.type,p.name])))issues.push({code:'unexpected-holding',name:p.name});
  const totals=rows.reduce((s,h)=>{for(const k of Object.keys(s))s[k]+=h[k];return s},{bought:0,sold:0,value:0,cost:0,realized:0,unrealized:0,totalGain:0});
- if(!near(totals.value,C.tv)||!near(totals.cost,C.tc)||!near(totals.unrealized,C.pl)||!near(totals.totalGain,totals.realized+totals.unrealized))issues.push({code:'portfolio-total-mismatch'});
+ if(!near(totals.value,C.tv)||!near(totals.cost,C.tc)||!near(totals.unrealized,C.pl)||(Number.isFinite(C.realized)&&!near(totals.realized,C.realized))||(Number.isFinite(C.lifetimeGain)&&!near(totals.totalGain,C.lifetimeGain))||!near(totals.totalGain,totals.realized+totals.unrealized))issues.push({code:'portfolio-total-mismatch'});
  const checks=[];
  const check=(label,expected,actual)=>{const passed=near(expected,actual);checks.push({label,expected,actual,passed});if(!passed)issues.push({code:'cross-screen-mismatch',name:label})};
  if(Array.isArray(comparisons.realized)){
@@ -62,6 +62,12 @@ export function reconcilePortfolio(S,C,asOf,comparisons={}){
   check('Tax realized gain',totals.realized,realized.reduce((s,g)=>s+g.gain,0));
   check('Tax sale proceeds',totals.sold,realized.reduce((s,g)=>s+g.pro,0));
   check('Tax acquisition cost',totals.bought-totals.cost,realized.reduce((s,g)=>s+g.cost,0));
+  const canonical=fifoLedger(S.tx,asOf,S.corporateActions??[]),key=(type,name,folio)=>JSON.stringify([type,name,folio??'']);
+  const expected=new Map(),actual=new Map();
+  const add=(map,k,cost,proceeds)=>{const v=map.get(k)||{cost:0,proceeds:0};v.cost+=cost;v.proceeds+=proceeds;map.set(k,v)};
+  for(const h of canonical)for(const l of h.sales)add(expected,key(h.type,h.name,l.folio),l.cost,l.proceeds);
+  for(const l of realized)add(actual,key(l.type,l.name,l.folio),l.cost,l.pro);
+  for(const k of new Set([...expected.keys(),...actual.keys()])){const e=expected.get(k)||{cost:0,proceeds:0},a=actual.get(k)||{cost:0,proceeds:0};if(!near(e.cost,a.cost)||!near(e.proceeds,a.proceeds))issues.push({code:'cross-screen-mismatch',name:JSON.parse(k)[1]+' — folio tax reconciliation'});}
  }
  if(comparisons.snapshot){check('Time Machine remaining cost',totals.cost,comparisons.snapshot.cost);if(comparisons.snapshot.samePrices)check('Time Machine value',totals.value,comparisons.snapshot.val)}
  return {checks,ready:!issues.some(x=>['asset-name-collision','unit-mismatch','unexpected-holding','portfolio-total-mismatch','cross-screen-mismatch'].includes(x.code)),issues,rows,totals};
