@@ -30,9 +30,12 @@ for(const engine of [chromium,webkit]){
  try{
  const context=await browser.newContext({viewport:{width:390,height:844}});
  const page=await context.newPage(),errors=[];
- page.on('pageerror',e=>errors.push(e.message));
+ page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.stack||e.message)});
+ page.on('requestfailed',r=>console.error('REQUEST FAILED',r.url(),r.failure()?.errorText));
+ page.on('response',r=>{if(r.status()>=400)console.error('HTTP ERROR',r.status(),r.url())});
+ page.on('console',m=>{if(m.type()==='error')console.error('BROWSER ERROR',m.text())});
  await page.addInitScript(()=>{if(!localStorage.getItem('portfolio-v1'))localStorage.setItem('portfolio-v1',JSON.stringify({tx:[{type:'stock',side:'buy',name:'QA Stock',date:'2024-01-01',units:10,price:100}],px:{'QA Stock':120},pxd:{'QA Stock':'2024-02-01'},goals:[]}))});
- await page.goto(url);await page.locator('.overview-hero').waitFor();
+ try{await page.goto(url);await page.locator('.overview-hero').waitFor();}catch(e){console.error('STARTUP DIAGNOSTICS',engine.name(),page.url(),await page.title(),await page.locator('body').innerText().catch(()=>''),errors);throw e;}
  for(const tab of ['home','list','insights','planning','more']){
  await page.locator('#tabs button[data-t="'+tab+'"]').click();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Live horizontal overflow: '+tab);
