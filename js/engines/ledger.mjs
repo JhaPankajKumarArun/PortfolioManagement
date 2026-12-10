@@ -1,6 +1,7 @@
 // Canonical FIFO matching. Preserve input order within each trading date.
 export function fifoLedger(transactions,asOf='9999-12-31',actions=[]){
  const groups=new Map();
+ const folioOf=t=>t.type==='mf'?String(t.folio??'').trim():'';
  const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(Date.parse(d)).toISOString().slice(0,10)===d;
  const events=[];
  for(const [i,t] of transactions.entries()){
@@ -30,16 +31,17 @@ export function fifoLedger(transactions,asOf='9999-12-31',actions=[]){
   if(t.side==='buy'){
    h.last=t.price;
    const cost=t.units*t.price+fee;
-   h.units+=t.units;h.lots.push({d:t.date,u:t.units,p:cost/t.units});h.flows.push([t.date,-cost]);
+   h.units+=t.units;h.lots.push({d:t.date,u:t.units,p:cost/t.units,...(folioOf(t)?{folio:folioOf(t)}:{})});h.flows.push([t.date,-cost]);
   }else if(t.side==='sell'){
    // Reject the entire impossible sale; do not create phantom proceeds or negative inventory.
-   if(t.units>h.units+1e-9){h.unmatched+=t.units-Math.max(0,h.units);h.rejectedSales.push({date:t.date,units:t.units,available:h.units,row:t.ledgerRow});continue}
+   const folio=folioOf(t),hasKnown=h.lots.some(l=>l.u>1e-9&&l.folio),eligible=h.lots.filter(l=>(l.folio??'')===folio),available=eligible.reduce((n,l)=>n+l.u,0);
+   if((!folio&&hasKnown)||t.units>available+1e-9){h.unmatched+=Math.max(t.units-available,1e-8);h.rejectedSales.push({date:t.date,units:t.units,available,row:t.ledgerRow,reason:!folio&&hasKnown?'missing-folio':'insufficient-folio-units'});continue}
    h.last=t.price;
    let remaining=Math.min(t.units,h.units);h.units=Math.max(0,h.units-t.units);h.flows.push([t.date,t.units*t.price-fee]);
-   for(const l of h.lots){
+   for(const l of eligible){
     if(remaining<=1e-9)break;
     const u=Math.min(l.u,remaining);if(u<=0)continue;
-    h.sales.push({buy:l.d,sell:t.date,units:u,cost:u*l.p,proceeds:u*(t.price-fee/t.units)});
+    h.sales.push({buy:l.d,sell:t.date,units:u,cost:u*l.p,proceeds:u*(t.price-fee/t.units),...(folio?{folio}:{})});
     l.u-=u;remaining-=u;
    }
    h.unmatched+=Math.max(0,remaining);
