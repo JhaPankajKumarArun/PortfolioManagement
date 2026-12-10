@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v318-catalog-first';
+const CACHE_NAME = 'my-portfolio-pwa-v319-identity-recovery';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
