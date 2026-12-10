@@ -24,8 +24,8 @@ test('startup, navigation, backup and offline reload',async({page,context})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await seed(page,origin);await page.goto(origin);
  await expect(page.locator('.overview-hero')).toBeVisible();
- for(const [tab,title,parent] of [['list','Holdings','list'],['sips','SIP tracker','planning'],['plan','Plan','planning'],['swp','SWP','planning'],['time','Time Machine','insights'],['tax','Tax','more'],['data','Import and backup','more'],['home','Overview','home']])await nav(page,tab,title,parent);
- await nav(page,'data','Import and backup','more');
+ for(const [tab,title,parent] of [['list','Holdings','list'],['sips','SIP intelligence','planning'],['plan','Wealth projection','planning'],['swp','SWP & retirement','planning'],['time','Time Machine','insights'],['tax','Tax intelligence','more'],['data','Data management','more'],['home','Overview','home']])await nav(page,tab,title,parent);
+ await nav(page,'data','Data management','more');
  await page.locator('#bk').fill(JSON.stringify({tx:[],px:{},goals:[]}));
  page.once('dialog',d=>d.accept());
  await page.locator('[data-a="restore"]').click();await expect(page.locator('#msg')).toContainText('Restored');
@@ -52,7 +52,7 @@ for(const [width,height] of [[320,568],[390,844],[844,390],[1280,800]])for(const
   const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).tx);
   for(const [tab,title,selector] of [['home','Overview','.overview-hero'],['list','Holdings','.holdings-summary'],['insights','Insights','.insight-hero'],['planning','Planning','#planning-goals'],['more','More','.hub-list']]){
    await nav(page,tab,title);await expect(page.locator(selector)).toBeVisible();
-   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Horizontal overflow on '+tab).toBe(true);
+   const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,elements:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&getComputedStyle(e).position!=='fixed').slice(0,15).map(e=>({tag:e.tagName,cls:String(e.className),right:e.getBoundingClientRect().right}))}));expect(overflow.scroll<=overflow.width+1,'Horizontal overflow on '+tab+' '+JSON.stringify(overflow)).toBe(true);
    const bounds=await page.locator('#tabs').boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(0);expect(bounds.x+bounds.width).toBeLessThanOrEqual(width+1);
    await test.info().attach(tab,{body:await page.screenshot(),contentType:'image/png'});
   }
@@ -72,7 +72,7 @@ test('holdings preferences, search and insight navigation',async({page})=>{
  await page.locator('.ho-filter-menu summary').click();await page.locator('[data-holding-direction]').click();
  await page.reload();await nav(page,'list','Holdings');await expect(page.locator('.hc-compact')).toHaveCount(0);await page.locator('.ho-filter-menu summary').click();await expect(page.locator('[data-holding-direction]')).toContainText('↑');
  await nav(page,'insights','Insights');await page.locator('[data-insight-jump="risk"]').click();await expect(page.locator('#insight-risk')).toBeVisible();await expect(page.locator('#insight-performance')).toHaveCount(0);
- await nav(page,'plan','Plan','planning');await page.locator('.context-back').click();await expect(page.locator('#ttl')).toHaveText('Planning');
+ await nav(page,'plan','Wealth projection','planning');await page.locator('nav[aria-label="Breadcrumb"] button').click();await expect(page.locator('#ttl')).toHaveText('Planning');
 });
 
 for(const missing of [false,true])test('explicit recovery '+(missing?'missing':'corrupt'),async({page})=>{
@@ -89,7 +89,7 @@ for(const missing of [false,true])test('explicit recovery '+(missing?'missing':'
 
 test('application health and concurrent portfolio change',async({page})=>{
  await seed(page);await page.goto(base);await expect(page.locator('.overview-hero')).toBeVisible();
- await nav(page,'data','Import and backup','more');
+ await nav(page,'data','Data management','more');
  await page.locator('[data-group="application"] summary').click();
  await page.evaluate(()=>{globalThis.clearDiagnostics();globalThis.recordError('network')});
  await page.locator('#app-health-refresh').click();
@@ -146,7 +146,7 @@ test('custom theme extreme colors preserve contrast and portfolio storage',async
 });
 
 test('split-adjusted stock CSV requires verified cutoff and preserves transactions',async({page})=>{
- await seed(page);await page.goto(base);await nav(page,'data','Import and backup','more');
+ await seed(page);await page.goto(base);await nav(page,'data','Data management','more');
  await page.locator('[data-group="market"] summary').first().click();
  const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).tx);
  const csv={name:'prices.csv',mimeType:'text/csv',buffer:Buffer.from('Date,Close\n2024-02-01,60\n2024-02-02,61\n')};
