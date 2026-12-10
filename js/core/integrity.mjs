@@ -80,7 +80,8 @@ export function historicalCoverage(S,NH,PWH,asOf,maxAge=7){
   const first=tx[0].date, cursor=new Date(first.slice(0,7)+'-01T00:00:00Z'), snapshots=[];
   while(cursor.toISOString().slice(0,10)<=asOf){const end=new Date(Date.UTC(cursor.getUTCFullYear(),cursor.getUTCMonth()+1,0)).toISOString().slice(0,10);snapshots.push(end<asOf?end:asOf);cursor.setUTCMonth(cursor.getUTCMonth()+1)}
   let j=0,units=0,required=0,covered=0;const missing=[];const actions=(S.corporateActions??[]).filter(a=>a.name===name&&a.type===type);
-  for(const d of snapshots){const h=fifoLedger(tx,d,actions)[0];units=h?.units??0;while(j<dates.length&&dates[j]<=d)j++;if(units<=1e-6)continue;required++;if(j&& (Date.parse(d)-Date.parse(dates[j-1]))/864e5<=maxAge)covered++;else missing.push(d)}
+  let previousEventCount=-1;const eventDates=[...tx.map(t=>t.date),...actions.map(a=>a.date)].sort();let eventCount=0;
+  for(const d of snapshots){while(eventCount<eventDates.length&&eventDates[eventCount]<=d)eventCount++;if(eventCount!==previousEventCount){const h=fifoLedger(tx,d,actions)[0];units=h?.units??0;previousEventCount=eventCount;}while(j<dates.length&&dates[j]<=d)j++;if(units<=1e-6)continue;required++;if(j&& (Date.parse(d)-Date.parse(dates[j-1]))/864e5<=maxAge)covered++;else missing.push(d)}
   const latest=dates.at(-1)||null,age=latest?(Date.parse(asOf)-Date.parse(latest))/864e5:null;
   rows.push({name,type,required,covered,missing,latest,age,open:units>1e-6,percent:required?100*covered/required:null});
  }
