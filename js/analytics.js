@@ -224,29 +224,28 @@ function holdingInvestorChange(h,period){
  const since=nav?.since||target.toISOString().slice(0,10);
  if(!nav&&tx[0].date<=since)return null;
  const days=(Date.parse(end)-Date.parse(since))/86400000;if(days<=0)return null;
- let openingUnits=0,units=0,net=0,weighted=0;
- for(const t of tx){if(!['buy','sell'].includes(t.side)||!Number.isFinite(t.units)||!Number.isFinite(t.price)||t.units<=0||t.price<=0)return null;const sign=t.side==='buy'?1:-1;units+=sign*t.units;if(units< -1e-6)return null;if(t.date<=since){openingUnits+=sign*t.units;continue}const flow=sign*t.units*t.price+(t.fee||0);net+=flow;weighted+=flow*(Date.parse(end)-Date.parse(t.date))/86400000/days;}
+ let openingUnits=0,units=0,net=0,weighted=0,moneyIn=0,moneyOut=0;
+ for(const t of tx){if(!['buy','sell'].includes(t.side)||!Number.isFinite(t.units)||!Number.isFinite(t.price)||t.units<=0||t.price<=0)return null;const sign=t.side==='buy'?1:-1;units+=sign*t.units;if(units< -1e-6)return null;if(t.date<=since){openingUnits+=sign*t.units;continue}const flow=sign*t.units*t.price+(t.fee||0);net+=flow;if(flow>=0)moneyIn+=flow;else moneyOut-=flow;weighted+=flow*(Date.parse(end)-Date.parse(t.date))/86400000/days;}
  if(Math.abs(units-h.units)>Math.max(1e-6,Math.abs(h.units)*1e-8))return null;
  const openingPrice=history.find(([d,p])=>d===since&&Number.isFinite(p)&&p>0)?.[1];
  if(openingUnits>1e-8&&(!nav||!openingPrice))return null;
  const opening=openingUnits*(openingPrice||0),abs=h.units*h.price-opening-net,capital=opening+weighted;
- return {abs,pct:capital>0?abs/capital*100:null,since,capital};
+ return {abs,pct:capital>0?abs/capital*100:null,since,capital,opening,net,moneyIn,moneyOut,end};
 }
 function holdingChangeAmount(v){return (v<0?'−':v>0?'+':'')+'₹'+Math.abs(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function dailyHoldingAggregate(targets){
  const changes=targets.map(h=>({h,c:holdingInvestorChange(h,'1D')}));
  const valid=changes.filter(x=>x.c&&Number.isFinite(x.c.abs)&&Number.isFinite(x.c.capital));
  const aligned=valid.length>0&&new Set(valid.map(x=>x.c.since)).size===1&&new Set(valid.map(x=>S.pxd?.[x.h.name])).size===1;
- return {gain:valid.reduce((sum,x)=>sum+x.c.abs,0),capital:valid.reduce((sum,x)=>sum+x.c.capital,0),count:valid.length,total:targets.length,aligned,start:valid[0]?.c.since,end:valid[0]?S.pxd?.[valid[0].h.name]:null};
+ return {changes:valid,gain:valid.reduce((sum,x)=>sum+x.c.abs,0),capital:valid.reduce((sum,x)=>sum+x.c.capital,0),count:valid.length,total:targets.length,aligned,start:valid[0]?.c.since,end:valid[0]?S.pxd?.[valid[0].h.name]:null};
 }
 function dailyHoldingMarkup(targets,showDates=false){
  const r=dailyHoldingAggregate(targets);
  if(!r.count)return '<span>1 day change · History unavailable</span>';
  if(r.count!==r.total||!r.aligned)return '<span>1 day change · Unavailable</span><small>'+ (r.count!==r.total?'Incomplete NAV history':'Mixed valuation dates')+'</small>';
  const direction=r.gain>0?'up':r.gain<0?'down':'flat';
- const complete=r.count===r.total&&r.aligned;
- const note=complete?'Aligned valuation dates':'Partial or mixed-date holding changes and return for covered holdings; not a common-date portfolio return.';
- return `<span class="day-change-label" title="${esc(note)}">1 day change</span><strong class="day-change-${direction}" title="${esc(note)}">${r.gain>0?'▲ ':r.gain<0?'▼ ':''}${holdingChangeAmount(r.gain)}${r.capital>0?' ('+pc(r.gain/r.capital*100)+')':' (N/A)'}</strong>${!complete?`<small>${r.count<r.total?'Partial · '+r.count+'/'+r.total+' holdings':'Mixed valuation dates'}</small>`:''}${showDates&&r.aligned?`<small>${fd(r.start)} – ${fd(r.end)}</small>`:''}`;
+ const note='Aligned valuation dates';
+ return `<span class="day-change-label" title="${esc(note)}">1 day change</span><strong class="day-change-${direction}" title="${esc(note)}">${r.gain>0?'▲ ':r.gain<0?'▼ ':''}${holdingChangeAmount(r.gain)}${r.capital>0?' ('+pc(r.gain/r.capital*100)+')':' (N/A)'}</strong>${showDates&&r.aligned?`<small>${fd(r.start)} – ${fd(r.end)}</small>`:''}`;
 }
 function holdingSummaryHero(C,L,tot,cost,gain){
  const all=flt==='all',label=all?'PORTFOLIO VALUE':flt==='mf'?'MUTUAL FUNDS':'STOCKS';
