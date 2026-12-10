@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {calculatePortfolio} from '../js/engines/portfolio.mjs';
+import {calculateRealized,calculateRemainingLots} from '../js/engines/tax.mjs';
+import {decodePortfolio} from '../js/core/storage.mjs';
+const buy={name:'Fund',type:'mf',side:'buy',date:'2020-01-01',units:10,price:100};
+const sell={...buy,side:'sell',date:'2020-01-02',units:20,price:999};
+const p=calculatePortfolio({tx:[buy,sell],px:{}},'2020-01-03');
+assert.equal(p.tv,1000);assert.equal(p.ledgerValid,false);
+assert.equal(p.valuationQuality.estimated.length,1);
+assert.equal(calculateRealized({tx:[buy,{...sell,units:1,date:'2099-01-01'}]},'2020-01-03').length,0);
+assert.equal(calculateRemainingLots('Fund',{tx:[buy,{...buy,type:'stock'}]},undefined,'2020-01-03').length,0);
+assert.throws(()=>decodePortfolio('{"tx":[],"px":[]}'));
+console.log('Phase 1 audit regression checks passed');

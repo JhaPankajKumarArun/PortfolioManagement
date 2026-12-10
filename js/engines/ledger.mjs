@@ -19,7 +19,7 @@ export function fifoLedger(transactions,asOf='9999-12-31',actions=[]){
  for(const t of events.filter(t=>t.date<=asOf).sort((a,b)=>a.date.localeCompare(b.date)||(a.side==='corporate-action'?0:1)-(b.side==='corporate-action'?0:1))){
   const key=JSON.stringify([t.type,t.name]);
   let h=groups.get(key);
-  if(!h){h={name:t.name,type:t.type,units:0,cost:0,flows:[],lots:[],sales:[],unmatched:0,rejectedSales:[],last:t.price};groups.set(key,h)}
+  if(!h){h={name:t.name,type:t.type,units:0,cost:0,flows:[],lots:[],sales:[],unmatched:0,rejectedSales:[],last:null};groups.set(key,h)}
   if(t.side==='corporate-action'){
    const adjusted=applyCorporateAction(h,t);
    if(adjusted)groups.set(key,adjusted);
