@@ -61,7 +61,11 @@ export function applyCorporateAction(holding,action){
  const units=holding.units*factor;
  if(!Number.isFinite(units)||units<=0)return null;
  if(action.kind==='split'){for(const l of lots){l.u*=factor;l.p/=factor}}
- else lots.push({d:action.date,u:holding.units*action.ratio,p:0});
+ else {
+  const byFolio=new Map();
+  for(const l of lots){const folio=l.folio??'';byFolio.set(folio,(byFolio.get(folio)||0)+l.u);}
+  for(const [folio,u] of byFolio)lots.push({d:action.date,u:u*action.ratio,p:0,...(folio?{folio}:{})});
+ }
  if(lots.some(l=>!Number.isFinite(l.u)||!Number.isFinite(l.p)))return null;
  const cost=lots.reduce((s,l)=>s+l.u*l.p,0);
  if(!Number.isFinite(cost))return null;
