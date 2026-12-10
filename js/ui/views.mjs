@@ -3,7 +3,7 @@ export function renderView({document,tab,html,busy}){
  document.querySelector('#app').innerHTML=html;
  document.querySelector('#ttl').textContent=TT[tab]||'Portfolio';
  const parent={'goal-create':'planning','goal-funding':'planning',wealth:'more',time:'insights',plan:'planning',sips:'planning',swp:'planning',tax:'more',data:'more'}[tab]||tab;
- const back=document.createElement('button');back.type='button';back.className='context-back';back.dataset.t=parent;back.textContent='‹ Back to '+(TT[parent]||parent);if(parent!==tab)document.querySelector('#app').prepend(back);
+ if(parent!==tab){const nav=document.createElement('nav');nav.setAttribute('aria-label','Breadcrumb');nav.style.cssText='display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 0 12px;font-size:13px;line-height:1.4';const back=document.createElement('button');back.type='button';back.dataset.t=parent;back.textContent=TT[parent]||parent;back.style.cssText='border:0;background:transparent;color:var(--ink);font:inherit;font-weight:600;padding:10px 0;min-height:44px;cursor:pointer;text-decoration:underline;text-underline-offset:3px';const sep=document.createElement('span');sep.textContent='›';sep.setAttribute('aria-hidden','true');const current=document.createElement('span');current.textContent=TT[tab]||tab;current.className='mut';current.setAttribute('aria-current','page');nav.append(back,sep,current);document.querySelector('#app').prepend(nav);}
  document.querySelectorAll('#tabs button').forEach(b=>{const active=b.dataset.t===parent;b.classList.toggle('on',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  document.querySelector('#rfb').classList.toggle('spin',!!busy);
 }
