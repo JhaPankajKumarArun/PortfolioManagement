@@ -242,6 +242,7 @@ function dailyHoldingAggregate(targets){
 function dailyHoldingMarkup(targets,showDates=false){
  const r=dailyHoldingAggregate(targets);
  if(!r.count)return '<span>1 day change · History unavailable</span>';
+ if(r.count!==r.total||!r.aligned)return '<span>1 day change · Unavailable</span><small>'+ (r.count!==r.total?'Incomplete NAV history':'Mixed valuation dates')+'</small>';
  const direction=r.gain>0?'up':r.gain<0?'down':'flat';
  const complete=r.count===r.total&&r.aligned;
  const note=complete?'Aligned valuation dates':'Partial or mixed-date holding changes and return for covered holdings; not a common-date portfolio return.';

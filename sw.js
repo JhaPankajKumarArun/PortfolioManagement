@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v321-shared-identity';
+const CACHE_NAME = 'my-portfolio-pwa-v322-aligned-returns';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
