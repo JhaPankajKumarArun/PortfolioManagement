@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v322-aligned-returns';
+const CACHE_NAME = 'my-portfolio-pwa-v323-responsive-grid';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
