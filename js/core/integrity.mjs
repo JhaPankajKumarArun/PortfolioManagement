@@ -1,20 +1,21 @@
 import {fifoLedger} from '../engines/ledger.mjs';
 // Read-only validation; never changes or deletes portfolio records.
 export function auditTransactions(tx,asOf,actions=[]){
- const issues=[],balances=new Map();
+ const issues=[];
  if(!Array.isArray(tx))return [{code:'invalid-ledger'}];
- const valid=[];
  tx.forEach((t,i)=>{
  const date=t?.date,parsed=typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)?Date.parse(date):NaN;
  if(!t||typeof t.name!=='string'||!t.name.trim()||!['mf','stock'].includes(t.type)||!['buy','sell'].includes(t.side)||!Number.isFinite(t.units)||t.units<=0||!Number.isFinite(t.price)||t.price<=0||!Number.isFinite(t.fee??0)||(t.fee??0)<0||!Number.isFinite(parsed)||new Date(parsed).toISOString().slice(0,10)!==date){issues.push({code:'invalid-transaction',row:i+1});return}
  if(date>asOf){issues.push({code:'future-transaction',row:i+1});return}
  if(!Number.isFinite(t.units*t.price)||!Number.isFinite(t.units*t.price+(t.fee??0))){issues.push({code:'invalid-transaction',row:i+1});return}
  if(t.side==='sell'&&(t.fee??0)>t.units*t.price){issues.push({code:'fee-exceeds-proceeds',row:i+1});return}
- valid.push({t,i});
  });
- for(const [i,a] of actions.entries()){if(a.date<=asOf)valid.push({t:{...a,side:'action'},i})}
- valid.sort((a,b)=>a.t.date.localeCompare(b.t.date)||(a.t.side==='action'?0:1)-(b.t.side==='action'?0:1)||a.i-b.i);
- for(const {t,i} of valid){const key=t.type+'\u0000'+t.name;const prior=balances.get(key)||0;if(t.side==='action'){if(prior<=0||!Number.isFinite(t.ratio)||t.ratio<=0||!['split','bonus'].includes(t.kind)){issues.push({code:'invalid-corporate-action',row:i+1});continue}balances.set(key,prior*(t.kind==='split'?t.ratio:1+t.ratio));continue}const u=prior+(t.side==='buy'?t.units:-t.units);if(u< -1e-9){issues.push({code:'oversold',row:i+1});continue}balances.set(key,Math.max(0,u))}
+ // Use the canonical ledger for inventory validation, including folio restrictions.
+ const ledger=fifoLedger(tx,asOf,actions);
+ for(const h of ledger){
+  for(const sale of h.rejectedSales??[])issues.push({code:sale.reason==='missing-folio'?'missing-folio':'oversold',row:sale.row});
+  for(const action of h.rejectedActions??[])issues.push({code:'invalid-corporate-action',date:action.date,name:h.name});
+ }
  return issues;
 }
 export function blockingIssues(issues){return issues.filter(x=>x.code!=='future-transaction')}
