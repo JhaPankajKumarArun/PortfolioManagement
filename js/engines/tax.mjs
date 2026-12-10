@@ -102,7 +102,7 @@ export function discoverTaxHarvest(S,{date,slab,quotes=[],maxAge=7,feeRate=0}){
 }
 
  // Exact matched-lot fingerprint; ambiguous duplicate lots never receive an adjustment.
- export const taxLotKey=l=>JSON.stringify([l.type,l.name,l.buy,l.sell,l.units,l.cost,l.pro]);
+ export const taxLotKey=l=>JSON.stringify([l.type,l.name,l.buy,l.sell,l.units,l.cost,l.pro,...(l.folio?[String(l.folio)]:[])]);
  export function applyRecordedTaxBasis(lots,adjustments){
   if(!Array.isArray(adjustments))return lots;
   const counts=new Map();for(const l of lots){const k=taxLotKey(l);counts.set(k,(counts.get(k)||0)+1)}
