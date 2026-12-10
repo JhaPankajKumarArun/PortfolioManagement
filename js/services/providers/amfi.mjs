@@ -33,7 +33,13 @@ async function amfiLatest(pd){
  if(!r.ok)throw Error('DataHub HTTP '+r.status);
  backup=parseDataHubNav(await r.json(),pd);
  }catch(e){backupError=e;}
- const rows=mergeOfficialNav(direct,backup,pd);
+ let repository=[];
+ try{
+ const r=await fetchWithTimeout('https://raw.githubusercontent.com/JhaPankajKumarArun/MutualFundDataHub/main/data/nav/latest.json?fresh='+Date.now(),{cache:'no-store'},20000);
+ if(!r.ok)throw Error('Snapshot HTTP '+r.status);
+ repository=parseDataHubNav(await r.json(),pd);
+ }catch(e){if(!backup.length)backupError=e;}
+ const rows=mergeOfficialNav(direct,[...backup,...repository],pd);
  if(!rows.length)throw Error('Direct AMFI: '+(directError?.message||'no valid NAVs')+'; DataHub: '+(backupError?.message||'no valid NAVs'));
  return rows;
 }
