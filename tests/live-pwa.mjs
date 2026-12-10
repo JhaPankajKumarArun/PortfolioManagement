@@ -22,7 +22,14 @@ for(const engine of [chromium,webkit]){
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  const version=await page.evaluate(()=>new Promise(resolve=>{const channel=new MessageChannel();channel.port1.onmessage=e=>resolve(e.data);navigator.serviceWorker.controller.postMessage({type:'GET_VERSION'},[channel.port2])}));
  assert.equal(version,expected);
- await context.setOffline(true);await page.reload();await page.locator('#app').waitFor();assert.ok(await page.locator('#app').innerText());
+ // WebKit's network-offline emulation can abort navigation before the service worker runs.
+ // Verify the deployed shell independently, then test actual offline reload.
+ const cached=await page.evaluate(async version=>{const c=await caches.open(version);return !!(await c.match(new URL('index.html',location.href)))},version);
+ assert.ok(cached,'Deployed offline shell missing');
+ await context.setOffline(true);
+ try{await page.reload({waitUntil:'domcontentloaded',timeout:20000});await page.locator('.overview-hero').waitFor({timeout:20000});}
+ catch(e){throw new Error(engine.name()+' offline navigation failed despite cached shell: '+e.message);}
+ assert.ok(await page.locator('#app').innerText());
  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).tx.length),1);
  assert.deepEqual(errors,[]);
  console.log('Live URL passed: '+engine.name()+' '+version);
