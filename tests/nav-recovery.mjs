@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {mergeOfficialNav,parseDataHubNav} from '../js/services/providers/amfi.mjs';
+const pd=x=>x;
+const old={schemeCode:'151130',isinGrowth:'INF917K01QA1',nav:'100',date:'2020-11-27'};
+const fresh={...old,nav:'104.5486',date:'2020-12-09'};
+const data=Array.from({length:1000},(_,i)=>({...fresh,schemeCode:String(151130+i)}));
+const parsed=parseDataHubNav({schema:1,source:'AMFI',data},pd);
+const rows=mergeOfficialNav([old],parsed,pd);
+assert.equal(rows.find(x=>x.schemeCode==='151130').nav,'104.5486');
+assert.equal(rows.find(x=>x.schemeCode==='151130').date,'2020-12-09');
+assert.equal(100*Number(rows.find(x=>x.schemeCode==='151130').nav),10454.86);
+console.log('NAV recovery fixture passed');

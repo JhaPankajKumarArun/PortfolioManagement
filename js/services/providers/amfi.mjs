@@ -1,5 +1,5 @@
 import {refreshManager} from '../refresh.mjs';
-import {fetchWithTimeout} from '../http.mjs';
+import {fetchWithTimeout,fetchJsonWithTimeout} from '../http.mjs';
 export function parseAmfiNav(body,pd){
  return body.split(/\r?\n/).flatMap(line=>{
  const c=line.split(';').map(v=>v.trim());if(!/^\d+$/.test(c[0])||![6,8].includes(c.length))return [];
@@ -29,9 +29,7 @@ async function amfiLatest(pd){
  const results=await Promise.allSettled([
  directAmfiLatest(pd),
  ...['https://jhapankajkumararun.github.io/MutualFundDataHub/api/nav/latest.json','https://raw.githubusercontent.com/JhaPankajKumarArun/MutualFundDataHub/main/data/nav/latest.json'].map(async url=>{
- const r=await fetchWithTimeout(url+'?fresh='+Date.now(),{cache:'no-store'},25000);
- if(!r.ok)throw Error('HTTP '+r.status);
- return parseDataHubNav(await r.json(),pd);
+ return parseDataHubNav(await fetchJsonWithTimeout(url+'?fresh='+Date.now(),{cache:'no-store'},25000),pd);
  })]);
  const [direct,backup,repository]=results.map(r=>r.status==='fulfilled'?r.value:[]);
  const directError=results[0].reason,backupError=results[1].reason||results[2].reason;
