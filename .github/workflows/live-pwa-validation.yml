@@ -16,4 +16,4 @@ jobs:
           node-version: '22'
       - run: npm install --no-save @playwright/test@1.56.1
       - run: npx playwright install --with-deps chromium webkit
-      - run: node tests/live-pwa.mjs
+      - run: node tests/browser/live-pwa-check.mjs
