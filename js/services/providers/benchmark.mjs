@@ -15,6 +15,7 @@ export async function loadBenchmark(id,asOf,cached){
  const get=async file=>{const r=await fetchWithTimeout(base+file,{cache:'no-cache',credentials:'omit'},15000);if(!r.ok)throw Error('DataHub HTTP '+r.status);return r.json()};
  const j=await get(id+'.json');if(j.id!==id||j.series!=='TRI'||j.source!=='NSE Indices gross TRI')throw Error('Unexpected benchmark series');
  let rows=mergeBenchmarkRows(cached?.data?.rows,j.rows,asOf);
- try{const latest=await get('latest.json');if(latest.series==='TRI'&&latest.source===j.source){const x=latest.indices?.find(x=>x.id===id&&x.name===names[id]&&x.status==='validated');if(x&&validDate(x.date)&&x.date<=asOf&&Number.isFinite(x.tri)&&x.tri>0){const m=new Map(rows);m.set(x.date,x.tri);rows=validateRows([...m].sort((a,b)=>a[0].localeCompare(b[0])),asOf)}}}catch(e){/* historical data remains usable */}
+ let latestStatus='unverified';try{const latest=await get('latest.json');if(latest.series==='TRI'&&latest.source===j.source){const x=latest.indices?.find(x=>x.id===id&&x.name===names[id]&&x.status==='validated');if(x&&validDate(x.date)&&x.date<=asOf&&Number.isFinite(x.tri)&&x.tri>0){const m=new Map(rows);m.set(x.date,x.tri);latestStatus='validated';rows=validateRows([...m].sort((a,b)=>a[0].localeCompare(b[0])),asOf)}}}catch(e){latestStatus='unavailable';}
+ Object.defineProperty(rows,'freshness',{value:{latestStatus,date:rows.at(-1)?.[0]??null,ageDays:(Date.parse(asOf)-Date.parse(rows.at(-1)?.[0]))/864e5},enumerable:false});
  return rows;
 }

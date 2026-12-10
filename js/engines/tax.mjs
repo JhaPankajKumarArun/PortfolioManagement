@@ -18,7 +18,7 @@ const taxClass=(n,S,type)=>{const ambiguous=new Set(S.tx.filter(t=>t?.name===n).
  }
 
 function mk(n,c,b,s,u,cost,pro,profile=null){const specified=profile?b>='2023-04-01'&&profile.specified:b>='2023-04-01'&&(c==='debt'||c==='listedDebt'||(s<'2025-04-01'&&['listedOther','other'].includes(c)));const months=c==='equity'?12:['listedOther','listedDebt'].includes(c)&&s>='2024-07-23'?12:s>='2024-07-23'?24:36;const lt=!specified&&addM(b,months)<s;return{name:n,cls:c,buy:b,sell:s,units:u,cost,pro,gain:pro-cost,lt,specified,review:(c==='equity'&&b<'2018-02-01')||(lt&&c!=='equity'&&s<'2024-07-23')||c==='other'||c==='debt',fy:fyOf(s),bucket:c==='equity'?(lt?'eqLT':'eqST'):(lt?'otLT':'slab')}}
-function calculateRealized(S){const ledger=fifoLedger(S.tx,'9999-12-31',S.corporateActions??[]),ledgerValid=ledger.every(h=>h.unmatched<=1e-9&&!h.rejectedActions?.length&&!h.rejectedTransactions?.length);const result=ledger.flatMap(h=>h.sales.map(l=>({...mk(h.name,verifiedFundTaxProfile(S.taxProfiles?.[h.type]?.[h.name]?.[fyOf(l.sell)],l.sell)?.cls??taxClass(h.name,S,h.type),l.buy,l.sell,l.units,l.cost,l.proceeds,verifiedFundTaxProfile(S.taxProfiles?.[h.type]?.[h.name]?.[fyOf(l.sell)],l.sell)),type:h.type,classificationSource: verifiedFundTaxProfile(S.taxProfiles?.[h.type]?.[h.name]?.[fyOf(l.sell)],l.sell)?'verified-profile':S.cls?.[h.name]===taxClass(h.name,S,h.type)&&new Set(S.tx.filter(t=>t?.name===h.name).map(t=>t.type)).size===1?'manual':'inferred',review:true,ledgerValid})));const adjusted=applyRecordedTaxBasis(result,S.taxBasisAdjustments);Object.defineProperty(adjusted,'ledgerValid',{value:ledgerValid,enumerable:false});return adjusted}
+function calculateRealized(S,asOf=new Date(Date.now()+19800000).toISOString().slice(0,10)){const ledger=fifoLedger(S.tx,asOf,S.corporateActions??[]),ledgerValid=ledger.every(h=>h.unmatched<=1e-9&&!h.rejectedActions?.length&&!h.rejectedTransactions?.length);const result=ledger.flatMap(h=>h.sales.map(l=>({...mk(h.name,verifiedFundTaxProfile(S.taxProfiles?.[h.type]?.[h.name]?.[fyOf(l.sell)],l.sell)?.cls??taxClass(h.name,S,h.type),l.buy,l.sell,l.units,l.cost,l.proceeds,verifiedFundTaxProfile(S.taxProfiles?.[h.type]?.[h.name]?.[fyOf(l.sell)],l.sell)),type:h.type,classificationSource: verifiedFundTaxProfile(S.taxProfiles?.[h.type]?.[h.name]?.[fyOf(l.sell)],l.sell)?'verified-profile':S.cls?.[h.name]===taxClass(h.name,S,h.type)&&new Set(S.tx.filter(t=>t?.name===h.name).map(t=>t.type)).size===1?'manual':'inferred',review:true,ledgerValid})));const adjusted=applyRecordedTaxBasis(result,S.taxBasisAdjustments);Object.defineProperty(adjusted,'ledgerValid',{value:ledgerValid,enumerable:false});return adjusted}
 // Rate assumptions for eligible capital gains; not a complete income-tax computation.
 export function capitalGainRules(saleDate,fy=fyOf(saleDate)){
  const revised=saleDate>='2024-07-23';
@@ -35,7 +35,7 @@ const carry=Object.values(x).filter(v=>v<0).reduce((s,v)=>s-v,0),bl=(p,a,b)=>{co
 const old=capitalGainRules('2024-07-22',fy),revised=capitalGainRules('2024-07-23',fy);
 const lim=revised.exemption,tEqST=Math.max(x.eqST,0)*bl(pos.eqST,old.eqST,revised.eqST),tEqLT=fy<'2018-19'?0:Math.max(x.eqLT-lim,0)*bl(pos.eqLT,old.eqLT,revised.eqLT),tSlab=Math.max(x.slab,0)*slab/100,tOT=Math.max(x.otLT,0)*bl(pos.otLT,old.otLT,revised.otLT);
 return{mixedRateApproximation:Object.values(pos).some(p=>p[0]>0&&p[1]>0),ledgerValid,ready:ledgerValid&&inputsValid,inputsValid,rulesReview:!inputsValid||!ledgerValid||revised.requiresReview||L.some(g=>g.fy===fy&&g.review)||Object.values(pos).some(p=>p[0]>0&&p[1]>0),estimateOnly:true,review:L.filter(g=>g.fy===fy&&g.review).length,raw:rt,net:x,carry,carryShort,carryLong,offsets,carryEligibilityVerified:false,carryForwardYears:8,carryForwardRequiresTimelyReturn:true,lim,tEqST,tEqLT,tSlab,tOT,tax:ledgerValid&&inputsValid?(tEqST+tEqLT+tSlab+tOT)*(1+revised.cess):null}}
-function calculateRemainingLots(n,S){return fifoLedger(S.tx,'9999-12-31',S.corporateActions??[]).filter(h=>h.name===n).flatMap(h=>h.lots).filter(l=>l.u>1e-6)}
+function calculateRemainingLots(n,S,type,asOf=new Date(Date.now()+19800000).toISOString().slice(0,10)){const matches=fifoLedger(S.tx,asOf,S.corporateActions??[]).filter(h=>h.name===n&&(!type||h.type===type));return matches.length===1?matches[0].lots.filter(l=>l.u>1e-6):[]}
 
 export { addM, fyOf, srt, taxAutoCls, taxClass, mk, calculateRealized, calculateTaxFY, calculateRemainingLots };
 
@@ -71,9 +71,9 @@ export function simulateTaxHarvest(S,{name,type,date,units,price,fee=0,slab}){
  if(ledger.some(h=>h.unmatched>1e-9||h.rejectedActions?.length||h.rejectedTransactions?.length))return {ready:false,reason:'Invalid portfolio ledger'};
  const holding=ledger.find(h=>h.name===name&&h.type===type);
  if(!holding||units>holding.units+1e-9)return {ready:false,reason:'Insufficient units'};
- const fy=fyOf(date),before=calculateTaxFY(calculateRealized({...S,tx,corporateActions:(S.corporateActions??[]).filter(a=>a.date<=date)}),fy,slab);
+ const fy=fyOf(date),before=calculateTaxFY(calculateRealized({...S,tx,corporateActions:(S.corporateActions??[]).filter(a=>a.date<=date)},date),fy,slab);
  const proposed={name,type,date,units,price,fee,side:'sell'};
- const after=calculateTaxFY(calculateRealized({...S,tx:[...tx,proposed],corporateActions:(S.corporateActions??[]).filter(a=>a.date<=date)}),fy,slab);
+ const after=calculateTaxFY(calculateRealized({...S,tx:[...tx,proposed],corporateActions:(S.corporateActions??[]).filter(a=>a.date<=date)},date),fy,slab);
  if(!before.ready||!after.ready||!Number.isFinite(before.tax)||!Number.isFinite(after.tax))return {ready:false,reason:'Tax estimate unavailable'};
  return {ready:true,estimateOnly:true,requiresReview:true,fy,before,after,netProceeds:units*price-fee,taxReduction:before.tax-after.tax,netTaxBenefit:before.tax-after.tax-fee,remainingEquityExemption:Math.max(0,after.lim-Math.max(0,after.net.eqLT))};
 }
