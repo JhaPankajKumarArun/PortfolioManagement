@@ -2,7 +2,7 @@ name: Portfolio integration tests
 on:
   workflow_dispatch:
   push:
-    branches: [phase-4.3, refactor/modular-architecture]
+    branches: [main, phase-4.3, refactor/modular-architecture]
     paths-ignore:
       - 'data/**'
       - 'docs/**'

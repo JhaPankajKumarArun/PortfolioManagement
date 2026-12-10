@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v313-audit-fixes';
+const CACHE_NAME = 'my-portfolio-pwa-v314-audit-fixes';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',

@@ -2,7 +2,7 @@ name: Browser regression tests
 on:
   workflow_dispatch:
   push:
-    branches: [refactor/modular-architecture]
+    branches: [main, refactor/modular-architecture]
     paths-ignore:
       - 'data/**'
       - 'docs/**'
