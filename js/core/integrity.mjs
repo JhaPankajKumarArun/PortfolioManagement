@@ -44,6 +44,7 @@ export function reconcilePortfolio(S,C,asOf,comparisons={}){
   if(open){
    if(!Number.isFinite(S.px?.[h.name])||S.px[h.name]<=0)issues.push({code:'missing-current-price',name:h.name});
    else if(!S.pxd?.[h.name])issues.push({code:'undated-price',name:h.name});
+   else if(!/^\d{4}-\d{2}-\d{2}$/.test(S.pxd[h.name])||!Number.isFinite(Date.parse(S.pxd[h.name]))||new Date(S.pxd[h.name]).toISOString().slice(0,10)!==S.pxd[h.name])issues.push({code:'invalid-price-date',name:h.name});
    else if(S.pxd[h.name]>asOf)issues.push({code:'future-price',name:h.name});
    else if((Date.parse(asOf)-Date.parse(S.pxd[h.name]))/864e5>7)issues.push({code:'stale-price',name:h.name});
   }

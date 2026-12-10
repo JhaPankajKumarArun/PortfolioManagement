@@ -14,7 +14,7 @@ export function showRecovery(doc,storage,factory,reload,confirmRestore,allowMiss
  async function select(label,load){
   const id=++sequence;candidate=null;restore.disabled=true;status.textContent='Reading '+label+'…';
   try{const value=await load();if(id!==sequence)return;if(!value)throw Error('No backup available');
-   decodePortfolio(JSON.stringify(value));if(blockingIssues(auditTransactions(value.tx)).length)throw Error('Backup contains invalid transactions');
+   decodePortfolio(JSON.stringify(value));if(blockingIssues(auditTransactions(value.tx,new Date(Date.now()+19800000).toISOString().slice(0,10),value.corporateActions??[])).length)throw Error('Backup contains invalid transactions');
    candidate=value;status.textContent=label+': '+value.tx.length+' transactions. Review before restoring.';restore.disabled=false;
   }catch(e){if(id===sequence)status.textContent='Backup unavailable or invalid: '+label;}
  }

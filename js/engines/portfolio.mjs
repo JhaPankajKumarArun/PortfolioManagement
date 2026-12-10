@@ -40,7 +40,7 @@ function xirr(f){
 function calculatePortfolio(S,asOf){
 const tradeIndex=new Map();
 const acceptedLedger=fifoLedger(S.tx,asOf,S.corporateActions??[]);
-const rejectedRows=new Set(acceptedLedger.flatMap(h=>h.rejectedTransactions??[]).map(r=>r.row));
+const rejectedRows=new Set(acceptedLedger.flatMap(h=>[...(h.rejectedTransactions??[]),...(h.rejectedSales??[])]).map(r=>r.row));
 for(const [i,t] of S.tx.entries()){if(!t||rejectedRows.has(i+1))continue;const key=JSON.stringify([t.type,t.name]);if(!tradeIndex.has(key))tradeIndex.set(key,[]);tradeIndex.get(key).push([t.date,t.price]);}
 // Legacy market caches are keyed by display name, not asset identity.
 const typesByName=new Map();
