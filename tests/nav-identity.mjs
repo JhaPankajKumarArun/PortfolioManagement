@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {resolveNavIdentity as resolve} from '../js/services/providers/nav-identity.mjs';
+const rows=[{schemeCode:'1',isinGrowth:'INF000000001',schemeName:'Example Fund - Direct Plan - Growth',nav:'10',date:'2026-11-27'},{schemeCode:'2',isinGrowth:'INF000000001',schemeName:'Example Fund - Direct Plan - Growth',nav:'12',date:'2026-12-09',official:true},{schemeCode:'3',isinGrowth:'INF000000002',schemeName:'Example Fund - Regular Plan - Growth',nav:'11',date:'2026-12-09',official:true},{schemeCode:'4',isinGrowth:'INF000000003',schemeName:'Example Fund - Direct Plan - IDCW',nav:'8',date:'2026-12-09',official:true}];
+const r=(identity,catalog=rows)=>resolve(catalog,identity,x=>x,'2026-12-10');
+assert.equal(r({code:'1',isin:'INF000000001'}).code,'2');
+assert.equal(r({name:'Example Fund Direct Growth Plan Growth Option',code:'3'}).code,'2');
+assert.equal(r({name:'Example Fund Direct IDCW'}).code,'4');
+assert.equal(r({name:'Example Fund'}).row,undefined);
+assert.equal(r({name:'Example Fund Direct Growth',isin:'INF999999999'}).row,undefined);
+assert.equal(r({isin:'INF000000001'},[...rows,{...rows[1],nav:'13'}]).row,undefined);
+assert.equal(r({isin:'INF000000001'},[...rows,{...rows[1],schemeCode:'5'}]).row,undefined);
+console.log('NAV identity recovery fixtures passed');

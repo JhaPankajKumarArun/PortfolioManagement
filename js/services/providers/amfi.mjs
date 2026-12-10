@@ -1,3 +1,4 @@
+export {resolveNavIdentity} from './nav-identity.mjs';
 import {refreshManager} from '../refresh.mjs';
 import {fetchWithTimeout,fetchJsonWithTimeout} from '../http.mjs';
 export function parseAmfiNav(body,pd){

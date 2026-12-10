@@ -12,26 +12,8 @@ async function navhLoad(force=true){
  NHBUSY=true;NHMSG='';NHPROG='Finding your funds…';updatePerfUi();
  const owner=S,failed=[];let done=0;
  try{
- const need=H.filter(h=>!S.sc?.[h.name]);
- if(need.length){
- const sources=await Promise.allSettled([indiaLatest(),mfJson('https://api.mfapi.in/mf/latest')]);
- const all=sources.flatMap(x=>x.status==='fulfilled'&&Array.isArray(x.value)?x.value:[]);
- const normId=x=>String(x||'').trim().toUpperCase();
- const normName=x=>String(x||'').toLowerCase().replace(/\(\s*formerly[^)]*\)/gi,'').replace(/\b(?:plan|option)\b/g,'').replace(/\bgrowth\s+growth\b/g,'growth').replace(/[^a-z0-9]/g,'');
- if(S!==owner)return;
- for(const h of need){
- const id=normId(S.isin?.[h.name]),key=normName(h.name);
- const exact=all.filter(x=>id&&[x.isinGrowth,x.isinDivReinvestment,x.isin_growth,x.isin_div_reinvestment].some(v=>normId(v)===id));
- const canonical=x=>normName(x).replace(/midcapopportunitiesfund/g,'midcapfund').replace(/midcapfund/g,'midcapfund').replace(/growth$/,'');
- const nameMatches=all.filter(x=>{const n=x.schemeName||x.scheme_name||'';return key&&canonical(n)===canonical(h.name)&&/\bgrowth\b/i.test(n)&&!/\bidcw\b|dividend/i.test(n)&&(!id||[x.isinGrowth,x.isinDivReinvestment,x.isin_growth,x.isin_div_reinvestment].some(v=>normId(v)===id))});
- const matches=exact.length?exact:nameMatches;
- const codes=[...new Set(matches.map(x=>String(x.schemeCode??x.scheme_code??'')).filter(x=>/^\d+$/.test(x)))];
- if(codes.length===1){(S.sc=S.sc||{})[h.name]=codes[0];if(!id){const ids=[...new Set(matches.map(x=>normId(x.isinGrowth||x.isin_growth)).filter(x=>/^INF[A-Z0-9]{9}$/.test(x)))];if(ids.length===1)(S.isin=S.isin||{})[h.name]=ids[0]}}
- }
- }
- // Verified public scheme identities: NSE HSBC SSD and NCCL April 2026 circular.
- const verified=[['hsbcsmallcapfunddirectgrowth','151130','INF917K01QA1'],['pgimindiamidcapfunddirectgrowth','125307','INF663L01DV3'],['pgimindiamidcapopportunitiesfunddirectgrowth','125307','INF663L01DV3']];
- for(const h of H){if(S.sc?.[h.name])continue;const key=h.name.toLowerCase().replace(/\(\s*formerly[^)]*\)/gi,'').replace(/\b(?:plan|option)\b/g,'').replace(/[^a-z0-9]/g,'');const v=verified.find(x=>x[0]===key);if(!v)continue;const id=String(S.isin?.[h.name]||'').trim().toUpperCase();if(id&&id!==v[2])continue;(S.sc=S.sc||{})[h.name]=v[1];(S.isin=S.isin||{})[h.name]=v[2];}
+ const need=H.filter(h=>!S.sc?.[h.name]||!/^INF[A-Z0-9]{9}$/.test(String(S.isin?.[h.name]||'').trim().toUpperCase()));
+ if(need.length){const sources=await Promise.allSettled([indiaLatest(),mfJson('https://api.mfapi.in/mf/latest')]);const catalog=sources.flatMap(x=>x.status==='fulfilled'&&Array.isArray(x.value)?x.value:[]);if(S!==owner)return;for(const h of need){const r=amfiProvider.resolveNavIdentity(catalog,{name:h.name,code:S.sc?.[h.name],isin:S.isin?.[h.name]},pd,today());if(r.row){(S.sc=S.sc||{})[h.name]=r.code;if(r.isin)(S.isin=S.isin||{})[h.name]=r.isin;}}}
  const q=H.slice();
  const worker=async()=>{while(q.length&&S===owner){const h=q.shift(),c=S.sc?.[h.name];try{
  if(!c)throw Error('No verified AMFI code / ISIN mapping');

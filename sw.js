@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v320-identity-recovery';
+const CACHE_NAME = 'my-portfolio-pwa-v321-shared-identity';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
@@ -38,6 +38,7 @@ const APP_SHELL = [
   './js/core/format.mjs',
   './js/services/cache.mjs',
   './js/services/providers/amfi.mjs',
+  './js/services/providers/nav-identity.mjs',
   './js/services/providers/mfapi.mjs',
   './js/services/providers/benchmark.mjs',
   './js/services/providers/stocks.mjs',
