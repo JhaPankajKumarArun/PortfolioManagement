@@ -11,6 +11,7 @@ assert.equal(p.tc,17000);assert.equal(p.tv,25000);
 assert.equal(p.realized,1000);assert.equal(p.pl,8000);
 assert.equal(p.lifetimeGain,9000);assert.equal(p.reconciliationDifference,0);
 assert.equal(p.netInvested,16000);assert.equal(p.ledgerValid,true);
+assert.equal(p.xirrByType.mf,p.xirr);assert.equal(p.xirrByType.stock,null);
 assert.equal(p.open[0].sales[0].folio,'B');
 for(const folio of ['','C']){const q=calculatePortfolio({...state,tx:[...tx,{...sell,folio}]},'2025-03-01');assert.equal(q.ledgerValid,false);assert.equal(q.tv,p.tv);assert.equal(q.realized,p.realized);assert.equal(q.xirr,null);}
 const fees=calculatePortfolio({...state,tx:[{...tx[0],fee:10},tx[1],{...sell,fee:5}]},'2025-03-01');

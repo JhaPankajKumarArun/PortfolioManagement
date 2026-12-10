@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v324-shared-daily';
+const CACHE_NAME = 'my-portfolio-pwa-v325-shared-xirr';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
