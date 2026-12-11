@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v328-cas-amounts';
+const CACHE_NAME = 'my-portfolio-pwa-v329-daily-nav-carry';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',

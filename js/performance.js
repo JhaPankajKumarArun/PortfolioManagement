@@ -11,7 +11,7 @@ function authoritativeDaily(C){
  const v1=h.units*h.price;rows.push({n:h.name,type:h.type,start:c.since,end:c.end,v0:c.opening,v1,cf:c.net,gain:c.abs,den:c.capital});}
  if(!rows.length||!daily.aligned||daily.count!==daily.total)return {hist:true,mixed:rows.length>0,start:dayAdd(perfEnd(),-1),end:perfEnd(),rows:[],reason:'Daily return requires complete aligned NAV intervals'};
  const sum=k=>rows.reduce((a,r)=>a+r[k],0),v0=sum('v0'),v1=sum('v1'),cf=sum('cf'),vch=v1-v0;
- return {hist:false,mixed:!daily.aligned||daily.count!==daily.total,partial:daily.count!==daily.total,start:rows.map(r=>r.start).sort()[0],end:rows.map(r=>r.end).sort().at(-1),v0,v1,cf,gain:daily.gain,pct:daily.capital>0?daily.gain/daily.capital*100:null,vch,vpct:v0>0?vch/v0*100:null,rows,est:false,moneyIn,moneyOut};
+ return {hist:false,mixed:!daily.aligned||daily.count!==daily.total,partial:daily.count!==daily.total,start:rows.map(r=>r.start).sort()[0],end:rows.map(r=>r.end).sort().at(-1),v0,v1,cf,gain:daily.gain,pct:daily.capital>0?daily.gain/daily.capital*100:null,vch,vpct:v0>0?vch/v0*100:null,rows,est:daily.carried>0,moneyIn,moneyOut};
 }
 function calendarDayPerformance(C,start,end,ser){
  if(end===perfEnd()&&start===dayAdd(end,-1)){const daily=authoritativeDaily(C);if(!daily.hist&&end===daily.end)return {...daily,latestHoldingIntervals:true};}
