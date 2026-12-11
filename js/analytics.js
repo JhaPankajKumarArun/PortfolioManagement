@@ -235,26 +235,18 @@ function holdingInvestorChange(h,period){
 function holdingChangeAmount(v){return (v<0?'−':v>0?'+':'')+'₹'+Math.abs(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function dailyHoldingAggregate(targets){
  const end=targets.map(h=>h.valuation?.date).filter(Boolean).sort().at(-1);
- const latest=targets.filter(h=>h.valuation?.date===end).map(h=>holdingInvestorChange(h,'1D')).filter(Boolean);
- const starts=[...new Set(latest.map(c=>c.since))],start=starts.length===1?starts[0]:null;
- const changes=targets.map(h=>{
-  const date=h.valuation?.date;
-  if(date===end)return {h,c:holdingInvestorChange(h,'1D')};
-  if(!start||!date||date>start||h.valuation?.estimated||!Number.isFinite(h.price)||h.price<=0||!Number.isFinite(h.units)||S.tx.some(t=>t.name===h.name&&t.type===h.type&&t.date>start))return {h,c:null};
-  const value=h.units*h.price;
-  return {h,c:{abs:0,pct:0,capital:value,opening:value,net:0,moneyIn:0,moneyOut:0,since:start,end,carried:true}};
- });
+ const changes=targets.map(h=>{const c=holdingInvestorChange(h,'1D');return {h,c:c?{...c,carried:c.end!==end}:null}});
  const valid=changes.filter(x=>x.c&&Number.isFinite(x.c.abs)&&Number.isFinite(x.c.capital));
  const aligned=valid.length>0&&new Set(valid.map(x=>x.c.since)).size===1&&new Set(valid.map(x=>x.c.end)).size===1;
- return {changes:valid,gain:valid.reduce((sum,x)=>sum+x.c.abs,0),capital:valid.reduce((sum,x)=>sum+x.c.capital,0),count:valid.length,total:targets.length,aligned,carried:valid.filter(x=>x.c.carried).length,start:valid[0]?.c.since,end:valid[0]?.c.end};
+ return {changes:valid,gain:valid.reduce((sum,x)=>sum+x.c.abs,0),capital:valid.reduce((sum,x)=>sum+x.c.capital,0),count:valid.length,total:targets.length,aligned,carried:valid.filter(x=>x.c.carried).length,start:valid.map(x=>x.c.since).sort()[0],end:valid.map(x=>x.c.end).sort().at(-1)};
 }
 function dailyHoldingMarkup(targets,showDates=false){
  const r=dailyHoldingAggregate(targets);
  if(!r.count)return '<span>1 day change · History unavailable</span>';
- if(r.count!==r.total||!r.aligned)return '<span>1 day change · Unavailable</span><small>'+ (r.count!==r.total?'Incomplete NAV history':'Mixed valuation dates')+'</small>';
+ if(r.count!==r.total)return '<span>1 day change · Unavailable</span><small>'+ (r.count!==r.total?'Incomplete NAV history':'Mixed valuation dates')+'</small>';
  const direction=r.gain>0?'up':r.gain<0?'down':'flat';
- const note=r.carried?r.carried+' holdings use older NAVs (zero market movement)':'Aligned valuation dates';
- return `<span class="day-change-label" title="${esc(note)}">1 day change</span><strong class="day-change-${direction}" title="${esc(note)}">${r.gain>0?'▲ ':r.gain<0?'▼ ':''}${holdingChangeAmount(r.gain)}${r.capital>0?' ('+pc(r.gain/r.capital*100)+')':' (N/A)'}</strong>${showDates&&r.aligned?`<small>${fd(r.start)} – ${fd(r.end)}</small>`:''}${r.carried?`<small>${r.carried} older NAV${r.carried===1?'':'s'} carried forward</small>`:''}`;
+ const note=r.carried?r.carried+' holdings use their latest published daily movement':r.aligned?'Aligned valuation dates':'Different published NAV intervals';
+ return `<span class="day-change-label" title="${esc(note)}">1 day change</span><strong class="day-change-${direction}" title="${esc(note)}">${r.gain>0?'▲ ':r.gain<0?'▼ ':''}${holdingChangeAmount(r.gain)}${r.capital>0?' ('+pc(r.gain/r.capital*100)+')':' (N/A)'}</strong>${showDates&&r.aligned?`<small>${fd(r.start)} – ${fd(r.end)}</small>`:''}${r.carried?`<small>${r.carried} older NAV${r.carried===1?'':'s'} · last published change</small>`:''}`;
 }
 function holdingSummaryHero(C,L,tot,cost,gain){
  const all=flt==='all',label=all?'PORTFOLIO VALUE':flt==='mf'?'MUTUAL FUNDS':'STOCKS';

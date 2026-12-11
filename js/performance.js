@@ -9,12 +9,12 @@ function authoritativeDaily(C){
  for(const {h,c} of daily.changes){
  moneyIn+=c.moneyIn;moneyOut+=c.moneyOut;
  const v1=h.units*h.price;rows.push({n:h.name,type:h.type,start:c.since,end:c.end,v0:c.opening,v1,cf:c.net,gain:c.abs,den:c.capital});}
- if(!rows.length||!daily.aligned||daily.count!==daily.total)return {hist:true,mixed:rows.length>0,start:dayAdd(perfEnd(),-1),end:perfEnd(),rows:[],reason:'Daily return requires complete aligned NAV intervals'};
+ if(!rows.length||daily.count!==daily.total)return {hist:true,mixed:rows.length>0,start:dayAdd(perfEnd(),-1),end:perfEnd(),rows:[],reason:'Daily return requires complete NAV history'};
  const sum=k=>rows.reduce((a,r)=>a+r[k],0),v0=sum('v0'),v1=sum('v1'),cf=sum('cf'),vch=v1-v0;
- return {hist:false,mixed:!daily.aligned||daily.count!==daily.total,partial:daily.count!==daily.total,start:rows.map(r=>r.start).sort()[0],end:rows.map(r=>r.end).sort().at(-1),v0,v1,cf,gain:daily.gain,pct:daily.capital>0?daily.gain/daily.capital*100:null,vch,vpct:v0>0?vch/v0*100:null,rows,est:daily.carried>0,moneyIn,moneyOut};
+ return {hist:false,mixed:!daily.aligned||daily.count!==daily.total,partial:daily.count!==daily.total,start:rows.map(r=>r.start).sort()[0],end:rows.map(r=>r.end).sort().at(-1),v0,v1,cf,gain:daily.gain,pct:daily.capital>0?daily.gain/daily.capital*100:null,vch,vpct:v0>0?vch/v0*100:null,rows,est:!daily.aligned||daily.carried>0,moneyIn,moneyOut};
 }
 function calendarDayPerformance(C,start,end,ser){
- if(end===perfEnd()&&start===dayAdd(end,-1)){const daily=authoritativeDaily(C);if(!daily.hist&&end===daily.end)return {...daily,latestHoldingIntervals:true};}
+ if(end===perfEnd()&&start===dayAdd(end,-1)){const daily=authoritativeDaily(C);if(!daily.hist&&!daily.mixed&&end===daily.end)return {...daily,latestHoldingIntervals:true};}
  return perfCalc(C,start,end,ser);
 }
 function perfGet(C,k,ser){const end=perfEnd(),first=S.tx.reduce((a,t)=>t.date<=today()&&t.date<a?t.date:a,'9999-12-31'),start=perfStart(k,end,first);if(k==='All'){if(first==='9999-12-31')return null;const asOf=today();return {start:first,end:asOf,v0:0,v1:C.tv,cf:C.netInvested,gain:C.lifetimeGain,pct:C.xirr,vch:C.tv,vpct:null,rows:[],hist:C.ledgerValid===false,est:C.open.some(h=>h.valuation?.estimated||h.valuation?.status==='stale'),lifetime:true,realized:C.realized,unrealized:C.pl,difference:C.reconciliationDifference}}if(first==='9999-12-31'||end<first)return null;if(k==='1D')return authoritativeDaily(C);if(start>=end)return null;const r=perfCalc(C,start,end,ser);if(!r.hist&&r.v0<=0&&k!=='All'&&r.cf===0)return null;return r}
