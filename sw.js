@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v332-lifetime-holdings';
+const CACHE_NAME = 'my-portfolio-pwa-v333-exited-badge';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
