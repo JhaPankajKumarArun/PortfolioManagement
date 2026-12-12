@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v336-inline-exited';
+const CACHE_NAME = 'my-portfolio-pwa-v337-calendar-picker';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
