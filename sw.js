@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v334-exited-tint';
+const CACHE_NAME = 'my-portfolio-pwa-v335-muted-exited';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
