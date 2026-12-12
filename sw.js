@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v339-performance-periods';
+const CACHE_NAME = 'my-portfolio-pwa-v340-period-order';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
