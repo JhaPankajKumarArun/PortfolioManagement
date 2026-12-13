@@ -17,8 +17,7 @@ assert.match(html,/Your fund ranks #2 of 3/);
 assert.match(html,/5.00 percentage points/);
 assert.ok(html.indexOf('Held Fund')<html.indexOf('Small Cap TRI'));
 assert.ok(html.indexOf('Small Cap TRI')<html.indexOf('Third Fund'));
-assert.match(html,/Same category · 1 without a 5Y return/);
-assert.match(html,/Insufficient history/);
+assert.doesNotMatch(html,/New Fund|Insufficient history|without a 5Y return/);
 
 const pricingStart=source.indexOf('function peerPeriodReturn');
 const pricingEnd=source.indexOf('const proxyIndexNames',pricingStart);
@@ -42,3 +41,12 @@ const loading=render();
 assert.match(loading,/First Fund/);
 assert.match(loading,/Ranking pending/);
 assert.doesNotMatch(loading,/Your fund · #|Refresh the comparison/);
+
+const selectStart=source.indexOf('function categoryPeers');
+const selectEnd=source.indexOf('async function peersLoad',selectStart);
+const categoryPeers=runInNewContext(source.slice(selectStart,selectEnd)+'\ncategoryPeers',{peerCategory:categoryKey});
+const fund={schemeName:'Sundaram Small Cap Fund - Direct Plan - Growth',schemeCategory:cat};
+const mixed={...fund,schemeCode:119588,isinGrowth:'A',isinDivReinvestment:'B'};
+const growth={...fund,schemeCode:119589,isinGrowth:'C',isinDivReinvestment:null};
+const holding={...fund,schemeCode:1,schemeName:'Held Small Cap Fund - Direct Growth'};
+assert.deepEqual(Array.from(categoryPeers([mixed,growth,holding],holding),f=>f.schemeCode),[119589,1]);

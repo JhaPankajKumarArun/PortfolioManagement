@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v368-peer-loading';
+const CACHE_NAME = 'my-portfolio-pwa-v369-comparable-peers';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
