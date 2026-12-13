@@ -37,15 +37,11 @@ assert.match(compare('A',comparison),/Benchmark value<\/small><b>12000/);
 comparison.open[0].valuation.estimated=true;
 assert.match(compare('A',comparison),/Benchmark value<\/small><b>Unavailable/);
 
-comparison.open[0].valuation.estimated=false;
-comparison.open[0].flows=[['2024-01-01',-9000]];
-const showSummary=runInNewContext(
- src.slice(src.indexOf('function bmAt'),src.indexOf('function bmCard'))+'\nchartBenchmarkSummary',
- {officialBenchmark:()=>({name:'NIFTY 500 TRI',verifiedAsOf:'2024-05-01'}),
- officialRows:()=>[['2024-05-01',100],['2025-05-01',120]],
- fundPts:(_,period,[date])=>[{v:date==='2024-05-01'?10000:11500}],
- fd:d=>d,xirr,pc:n=>n.toFixed(2)+'%',esc:s=>s});
-const summary=showSummary('A',comparison);
-assert.match(summary,/Matched period · 2024-05-01 – 2025-05-01/);
-assert.match(summary,/Your fund XIRR for this period<b>15.00%/);
-assert.match(summary,/XIRR \(partial\)<b>20.00%/);
+const fullReplay=runInNewContext(
+ src.slice(src.indexOf('function bmAt'),src.indexOf('function chartBenchmarkReplay'))+'\nstrictBenchmarkReplay',
+ {officialBenchmark:()=>({verifiedAsOf:'2026-11-30'}),
+ officialRows:()=>[['2018-09-21',6763.82],['2026-12-11',23131.67]]});
+const since2018={open:[{name:'A',type:'mf',flows:[['2018-09-21',-10000]],valuation:{date:'2026-12-11'}}]};
+const replay=fullReplay('A',since2018);
+assert.equal(replay.events[0][0],'2018-09-21');
+assert.ok(Math.abs(replay.bv-10000*23131.67/6763.82)<1e-8);

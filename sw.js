@@ -1,5 +1,6 @@
-const CACHE_NAME = 'my-portfolio-pwa-v373-matched-benchmark-xirr';
+const CACHE_NAME = 'my-portfolio-pwa-v374-smallcap-tri-history';
 const APP_SHELL = [
+  './data/smallcap250-tri-2018-2020.json',
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
   './index.html',
