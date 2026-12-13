@@ -219,3 +219,18 @@ test('restore honors split inventory and failed CSV imports stay out of memory',
  await expect(page.locator('.overview-hero')).toBeVisible();
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).tx.map(t=>t.folio||''))).toEqual(['','','001']);
 });
+
+test('edit a goal without changing its identity or duplicating it',async({page})=>{
+ const goal={id:'home',name:'Home',target:100000,saved:20000,monthly:500,years:5,rate:8,inflation:6};
+ await seed(page,base,{...fixture,goals:[goal]});await page.goto(base);
+ await nav(page,'planning','Planning');
+ await page.locator('[data-goal-edit]').click();
+ await expect(page.locator('#goalName')).toHaveValue('Home');
+ await page.locator('#goal-monthly').fill('-1');
+ await page.locator('#goalAdd').click();
+ await expect(page.locator('#goalStatus')).toContainText('Enter a valid');
+ await page.locator('#goal-monthly').fill('1500');
+ await page.locator('#goalAdd').click();
+ await expect(page.locator('.planning-goal')).toHaveCount(1);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).goals)).toEqual([{...goal,monthly:1500}]);
+});

@@ -3,26 +3,47 @@ function realNote(value,inflation,years){return `<small class='mut' style='displ
 const goalFields=[['target','Target in today’s rupees',1000000],['saved','Savings earmarked today',0],['monthly','Monthly contribution',0],['years','Years remaining',5],['rate','Expected annual return (%)',8],['inflation','Annual inflation (%)',6]];
 function readGoals(){return withLegacyGoals(localStorage,S).goals||[]}
 function goalPlanner(kind){return `<div class='card pad'><p id='goalStatus' role='status' class='mut'></p>${kind==='goal-create'?`<p class='mut'>Allocate savings and contributions separately to each goal. Assumptions are illustrative, before taxes and fees.</p><label>Goal name<input id='goalName' maxlength='100' placeholder='Home, education, retirement'></label>${goalFields.map(([k,l,v])=>`<label>${l}<input id='goal-${k}' type='number' step='any' value='${v}'></label>`).join('')}<button type='button' class='btn' id='goalAdd'>Save new goal</button>`:`<p class='mut'>Enter total assets available for these goals and the total monthly budget. Exclude emergency reserves and other commitments.</p><label>Available assets (₹)<input id='goalAvailable' type='number' min='0' value='0'></label><label>Monthly budget (₹)<input id='goalBudget' type='number' min='0' value='0'></label><button type='button' class='btn' id='goalFundingRun'>Check combined funding</button><div id='goalFundingResult' role='status'></div>`}</div>`}
-function goalRows(){return readGoals().map(g=>`<div class='ur'><b>${esc(String(g.name))}</b><button type='button' data-goal-delete='${esc(String(g.id))}'>Delete</button></div><div class='goal-result' data-goal-result='${esc(String(g.id))}'></div>`).join('')}
-async function updateGoals(){
- const {goalProjection}=await import('./engines/goals.mjs');
- const root=document.getElementById('goalRows');if(!root)return;
- const goals=readGoals();root.innerHTML=goalRows();
- for(const el of root.querySelectorAll('[data-goal-result]')){
- const g=goals.find(x=>String(x.id)===el.dataset.goalResult),p=goalProjection(g);if(!p){el.textContent='Invalid saved goal';continue}
- const low=goalProjection({...g,rate:Math.max(-50,g.rate-3)}),high=goalProjection({...g,rate:Math.min(40,g.rate+3)});
- el.innerHTML=`<div class='kv c3'><div><small>Future target</small><b>${cr(p.futureTarget)}</b>${realNote(p.futureTarget,g.inflation,p.months/12)}</div><div><small>Projected corpus</small><b>${cr(p.projected)}</b>${realNote(p.projected,g.inflation,p.months/12)}</div><div><small>Required monthly SIP</small><b>${cr(p.requiredMonthly)}</b></div><div><small>Funding shortfall</small><b>${cr(p.shortfall)}</b>${realNote(p.shortfall,g.inflation,p.months/12)}</div><div><small>Projected funding</small><b>${p.funded.toFixed(2)}%</b></div><div><small>Saved today</small><b>${p.currentProgress.toFixed(2)}%</b></div></div><p class='mut'>Cautious / optimistic corpus: ${cr(low.projected)} / ${cr(high.projected)}. Scenario range, not probability.</p>`;
- }
-}
 document.addEventListener('click',async e=>{
- const add=e.target.closest('#goalAdd'),del=e.target.closest('[data-goal-delete]');if(!add&&!del)return;
+ const edit=e.target.closest('[data-goal-edit]'),add=e.target.closest('#goalAdd'),del=e.target.closest('[data-goal-delete]');
+ if(!edit&&!add&&!del)return;
  const status=document.getElementById('goalStatus');
- try{let goals=readGoals();if(del){if(!confirm('Delete this financial goal?'))return;goals=goals.filter(g=>String(g.id)!==del.dataset.goalDelete)}else{
- const name=document.getElementById('goalName').value.trim(),g={name,id:crypto.randomUUID()};
- for(const [k] of goalFields){const v=document.getElementById('goal-'+k).value;g[k]=v.trim()===''?NaN:Number(v)}
- const {goalProjection}=await import('./engines/goals.mjs');if(!name||!goalProjection(g))throw Error('Enter a valid name and assumptions: 1 month–50 years, return −50% to 40%, inflation 0–30%, positive target and non-negative savings.');
- goals.push(g)}
- const candidate={...S,goals};persistPortfolio(localStorage,candidate);S=candidate;if(status)status.textContent=del?'Goal deleted.':'Goal saved locally.';if(add){tab='planning';render();}else await updatePlanningDashboard();
+ try{
+  const goals=[...readGoals()];
+  if(edit){
+   const index=Number(edit.dataset.goalEdit),goal=goals[index];
+   if(!goal)throw Error('Goal unavailable. Reopen Planning.');
+   navigatePortfolio('goal-create');
+   document.getElementById('ttl').textContent='Edit goal';
+   const saveButton=document.getElementById('goalAdd');
+   saveButton.dataset.index=String(index);
+   saveButton.textContent='Save changes';
+   const name=document.getElementById('goalName');
+   name.value=goal.name??'';
+   for(const [key] of goalFields)document.getElementById('goal-'+key).value=goal[key]??'';
+   name.focus();
+   return;
+  }
+  if(del){
+   if(!confirm('Delete this financial goal?'))return;
+   goals.splice(Number(del.dataset.goalDelete),1);
+  }else{
+   const index=add.dataset.index===undefined?goals.length:Number(add.dataset.index);
+   const name=document.getElementById('goalName').value.trim();
+   const g={...(goals[index]??{id:crypto.randomUUID()}),name};
+   for(const [k] of goalFields){
+    const v=document.getElementById('goal-'+k).value;
+    g[k]=v.trim()===''?NaN:Number(v);
+   }
+   const {goalProjection}=await import('./engines/goals.mjs');
+   if(!add.isConnected)return;
+   if(!name||!goalProjection(g))throw Error('Enter a valid name and assumptions. Use 1 month–50 years, return −50% to 40%, inflation 0–30%, positive target and non-negative savings.');
+   goals[index]=g;
+  }
+  const candidate={...S,goals};
+  persistPortfolio(localStorage,candidate);
+  S=candidate;
+  if(add)navigatePortfolio('planning');
+  else await updatePlanningDashboard();
  }catch(err){if(status)status.textContent=err.message||'Unable to save goal.';else alert(err.message||'Unable to save goal.')}
 });
 const SL=[['sip','Monthly SIP',0,200000,500],['step','Raise SIP every year by',0,25,1],['yrs','Years',1,40,1],['ret','Expected return a year',4,20,.5],['inf','Inflation a year',0,10,.5]],UL={sip:'',step:'%',yrs:' years',ret:'%',inf:'%'};
@@ -108,7 +129,7 @@ async function updatePlanningDashboard(){
  const root=document.getElementById('planning-goals');if(!root)return;
  try{
  const {goalProjection}=await import('./engines/goals.mjs');if(!root.isConnected)return;
- const goals=readGoals(),rows=goals.map(g=>({g,p:g&&goalProjection(g)})),valid=rows.filter(x=>x.p),extra=valid.reduce((sum,{g,p})=>sum+Math.max(0,p.requiredMonthly-g.monthly),0);
- root.innerHTML=(!goals.length?`<div class="card pad"><h3>No saved goals yet</h3><p class="mut">Set a target, time horizon and monthly contribution to track your progress.</p></div>`:`<section class="hub-hero"><span class="hub-kicker">GOAL FUNDING OUTLOOK</span><h1>${valid.filter(x=>x.p.shortfall===0).length} of ${valid.length} on track</h1><p>Based on your saved assumptions, not guaranteed returns.</p><div class="hub-metrics"><div><small>Planned monthly contribution</small><strong>${cr(valid.reduce((s,x)=>s+x.g.monthly,0))}</strong></div><div><small>Additional monthly funding</small><strong>${cr(extra)}</strong></div></div></section>${rows.length!==valid.length?'<p role="alert" class="mut">Some saved goals are invalid and excluded from totals.</p>'+rows.filter(x=>!x.p&&x.g).map(({g})=>`<div class='ur'><span>${esc(String(g.name))}</span><button type='button' data-goal-delete='${esc(String(g.id))}'>Delete</button></div>`).join(''):''}<h2>Your financial goals</h2>${valid.map(({g,p})=>`<section class="card pad planning-goal"><div class="overview-heading"><h3>${esc(String(g.name))}</h3><span class="${p.shortfall>0?'l':'g'}">${p.shortfall>0?'Projected gap':'On track'}</span></div><p class="mut">${p.months} months remaining in assumed horizon · ${g.rate}% assumed annual return</p><div class="goal-progress-label"><span>Saved vs today's target</span><b>${p.currentProgress.toFixed(2)}%</b></div><progress max="100" value="${Math.min(100,p.currentProgress)}" aria-label="Saved goal progress"></progress><div class="goal-progress-label"><span>Projected funding at horizon</span><b>${p.funded.toFixed(2)}%</b></div><progress max="100" value="${Math.min(100,p.funded)}" aria-label="Projected goal funding"></progress><div class="kv"><div><small>Future target</small><b>${cr(p.futureTarget)}</b>${realNote(p.futureTarget,g.inflation,p.months/12)}</div><div><small>Projected corpus</small><b>${cr(p.projected)}</b>${realNote(p.projected,g.inflation,p.months/12)}</div><div><small>Required monthly</small><b>${cr(p.requiredMonthly)}</b></div><div><small>Projected shortfall</small><b>${cr(p.shortfall)}</b>${realNote(p.shortfall,g.inflation,p.months/12)}</div></div><p class="mut">Saved ${cr(g.saved)} · Monthly ${cr(g.monthly)} · Inflation ${g.inflation}%</p><button type="button" class="btn ghost" data-goal-delete="${esc(String(g.id))}">Delete goal</button></section>`).join('')}<p class="mut">Savings and contributions are manually allocated. Avoid counting the same assets twice. Projections exclude taxes and fees.</p>`);
+ const goals=readGoals(),rows=goals.map((g,index)=>({g,index,p:g&&goalProjection(g)})),valid=rows.filter(x=>x.p),extra=valid.reduce((sum,{g,p})=>sum+Math.max(0,p.requiredMonthly-g.monthly),0);
+ root.innerHTML=(!goals.length?`<div class="card pad"><h3>No saved goals yet</h3><p class="mut">Set a target, time horizon and monthly contribution to track your progress.</p></div>`:`<section class="hub-hero"><span class="hub-kicker">GOAL FUNDING OUTLOOK</span><h1>${valid.filter(x=>x.p.shortfall===0).length} of ${valid.length} on track</h1><p>Based on your saved assumptions, not guaranteed returns.</p><div class="hub-metrics"><div><small>Planned monthly contribution</small><strong>${cr(valid.reduce((s,x)=>s+x.g.monthly,0))}</strong></div><div><small>Additional monthly funding</small><strong>${cr(extra)}</strong></div></div></section>${rows.length!==valid.length?'<p role="alert" class="mut">Some saved goals are invalid and excluded from totals.</p>'+rows.filter(x=>!x.p).map(({g,index})=>`<div class='ur'><span>${esc(String(g?.name??'Invalid goal'))}</span><button type='button' data-goal-delete='${index}'>Delete</button></div>`).join(''):''}<h2>Your financial goals</h2>${valid.map(({g,p,index})=>`<section class="card pad planning-goal"><div class="overview-heading"><h3>${esc(String(g.name))}</h3><span class="${p.shortfall>0?'l':'g'}">${p.shortfall>0?'Projected gap':'On track'}</span></div><p class="mut">${p.months} months remaining in assumed horizon · ${g.rate}% assumed annual return</p><div class="goal-progress-label"><span>Saved vs today's target</span><b>${p.currentProgress.toFixed(2)}%</b></div><progress max="100" value="${Math.min(100,p.currentProgress)}" aria-label="Saved goal progress"></progress><div class="goal-progress-label"><span>Projected funding at horizon</span><b>${p.funded.toFixed(2)}%</b></div><progress max="100" value="${Math.min(100,p.funded)}" aria-label="Projected goal funding"></progress><div class="kv"><div><small>Future target</small><b>${cr(p.futureTarget)}</b>${realNote(p.futureTarget,g.inflation,p.months/12)}</div><div><small>Projected corpus</small><b>${cr(p.projected)}</b>${realNote(p.projected,g.inflation,p.months/12)}</div><div><small>Required monthly</small><b>${cr(p.requiredMonthly)}</b></div><div><small>Projected shortfall</small><b>${cr(p.shortfall)}</b>${realNote(p.shortfall,g.inflation,p.months/12)}</div></div><p class="mut">Saved ${cr(g.saved)} · Monthly ${cr(g.monthly)} · Inflation ${g.inflation}%</p><button type="button" class="btn ghost" data-goal-edit="${index}">Edit goal</button><button type="button" class="btn ghost" data-goal-delete="${index}">Delete goal</button></section>`).join('')}<p class="mut">Savings and contributions are manually allocated. Avoid counting the same assets twice. Projections exclude taxes and fees.</p>`);
  }catch{if(root.isConnected)root.textContent='Saved goals could not be read. Existing records have not been changed.'}
 }
