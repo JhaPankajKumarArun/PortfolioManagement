@@ -19,7 +19,7 @@ const pg=chgOf(h),td=today(),first=S.tx.filter(t=>t.name===n).reduce((a,t)=>t.da
 F=h.flows.reduce((s,f)=>s-f[1]*Math.pow(1.07,(dnum(td)-dnum(f[0]))/365.25),0),plans=sips().filter(x=>x.name===n&&x.type===h.type),el=elssData().find(e=>e.name===n);
 sheet(`<div class='hh'>${av(n)}<div class='hm'><h3>${esc(n)}</h3><small class='mut'>${h.type==='stock'?'Price':'NAV'} ${px(h.price)}${pg?', '+(pg.abs>=0?'▲ ':'▼ ')+cr(Math.abs(pg.abs))+' ('+ap(pg.pct)+') since '+fd(pg.since):''}</small></div></div>
 <section class='hub-hero detail-hero'><span class='hub-kicker'>CURRENT HOLDING VALUE</span><h1>${cr(h.value)}</h1><p>${h.type==='stock'?'Stock':'Mutual fund'} · ${pc(h.plp)} unrealized return</p><div class='hub-metrics'><div><small>Invested capital</small><strong>${cr(h.cost)}</strong></div><div><small>Unrealized gain</small><strong class='${cls(h.pl)}'>${cr(h.pl)}</strong></div></div><div class='detail-xirr' style='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px'><div><small>Annualized XIRR</small><strong style='display:block'>${pc(h.xirr)}</strong></div><div id='tri-hero'>${chartBenchmarkValue(n,C)}</div></div></section>
-<div class='lgd'><div><i style='background:var(--acc)'></i>Your returns (XIRR)<b>${pc(h.xirr)}</b></div></div><div class='lgd' id='tri-summary'>${chartBenchmarkSummary(n,C)}</div><div class='lgd'><div><i style='background:var(--mut)'></i>Same money at 7% a year<b>7.0%</b></div></div>
+<div class='lgd'><div><i style='background:var(--acc)'></i>Your lifetime XIRR<b>${pc(h.xirr)}</b></div></div><div class='lgd' id='tri-summary'>${chartBenchmarkSummary(n,C)}</div><div class='lgd'><div><i style='background:var(--mut)'></i>Same money at 7% a year<b>7.0%</b></div></div>
 <div class='card pad' id='fchw'>${fundChart(n)}</div><p class='ins ${h.value>=F?'':'w'}' style='margin-top:12px'>${h.value>=F?'Ahead of':'Behind'} a 7% deposit by <b>${cr(Math.abs(h.value-F))}</b>.</p><div id='bmw'>${bmCard(n,bmCompare(n,C))}</div>${h.type==='mf'?`<div id='fund-period-comparison'>${fundPeriodComparison(n)}</div>`:''}<div id='prw'>${peersBlock(n)}</div>
 <h2>Holding details</h2><div class='card pad'><div class='kv'><div><small>Invested</small><b>${cr(h.cost)}</b></div><div><small>Current value</small><b>${cr(h.value)}</b></div><div><small>Invested since</small><b>${fd(first)}</b></div><div><small>Held for</small><b>${held}</b></div><div><small>Units</small><b>${(+h.units.toFixed(3)).toLocaleString('en-IN')}</b></div><div><small>Average cost per unit</small><b>${px(h.cost/h.units)}</b></div></div></div>
 <h2>If you redeemed today</h2><div class='card pad'>${redeemRows(R)}</div>
@@ -47,14 +47,24 @@ function chartBenchmarkReplay(name,C){
  for(const [d,v] of h.flows.filter(f=>f[0]>start&&f[0]<=end).sort((a,b)=>a[0].localeCompare(b[0]))){const p=bmAt(rows,d);if(!(p>0))return null;units-=v/p;if(units< -1e-8)return null;path.push([d,units])}
  return {b,rows,start,end,path,partial:true,events:[[start,-opening],...h.flows.filter(f=>f[0]>start&&f[0]<=end)],bv:units*bmAt(rows,end),note:'Historical comparison using current official benchmark '+fd(start)+' – '+fd(end)+': starts at your holding value on the first available TRI date; later cash flows matched. Earlier benchmark assignments are not verified.'};
 }
-function chartBenchmarkValue(name,C){const r=chartBenchmarkReplay(name,C);if(!r)return '';const first=r.h?.flows?.map(f=>f[0]).sort()[0]||C.open.find(h=>h.name===name)?.flows?.map(f=>f[0]).sort()[0];return `<div style='text-align:right'><small>Benchmark TRI value${r.start!==first?' (partial)':''}<span style='display:block;font-size:.8em;opacity:.85'>${fd(r.end)}</span></small><strong style='display:block'>${cr(r.bv)}</strong></div>`}
-function chartBenchmarkSummary(name,C){const r=chartBenchmarkReplay(name,C);if(!r)return C.open.some(h=>h.name===name&&h.type==='mf')?`<small class='mut' style='font-size:11px'>Benchmark unavailable</small>`:'';const bx=xirr(r.events.concat([[r.end,r.bv]]));return `<div><i style='background:var(--c2)'></i>${esc(r.b.name)} XIRR${r.start!==C.open.find(h=>h.name===name)?.flows?.[0]?.[0]?' (partial)':''}<b style='white-space:nowrap;text-align:right'>${Number.isFinite(bx)?pc(bx):'–'}</b></div>`}
+function chartBenchmarkValue(name,C){const r=chartBenchmarkReplay(name,C);if(!r)return '';return `<div style='text-align:right'><small>Benchmark TRI value${r.partial?' (partial)':''}<span style='display:block;font-size:.8em;opacity:.85'>${fd(r.end)}</span></small><strong style='display:block'>${cr(r.bv)}</strong></div>`}
+function chartBenchmarkSummary(name,C){
+ const comparison=bmCompare(name,C);
+ if(!comparison)return C.open.some(h=>h.name===name&&h.type==='mf')?'<small class="mut">Benchmark unavailable</small>':'';
+ const {b,start,end,bx,fx,partial}=comparison;
+ const value=rate=>Number.isFinite(rate)?pc(rate):'–';
+ return `${partial?'<div><small>Matched period · '+esc(fd(start))+' – '+esc(fd(end))+'</small></div>':''}
+ ${partial?`<div>Your fund XIRR for this period<b>${value(fx)}</b></div>`:''}
+ <div><i style="background:var(--c2)"></i>${esc(b.name)} XIRR${partial?' (partial)':''}<b>${value(bx)}</b></div>`;
+}
 function bmCompare(name,C){
  const replay=chartBenchmarkReplay(name,C);
  if(!replay)return null;
- const {start,end,bv,events,partial}=replay;
+ const {b,start,end,bv,events,partial,h}=replay;
+ const endingValue=partial?fundPts(name,'MAX',[end])[0]?.v:h.value;
+ const fx=Number.isFinite(endingValue)?xirr(events.concat([[end,endingValue]])):null;
  const bx=xirr(events.concat([[end,bv]]));
- return {start,end,bv,bx,partial};
+ return {b,start,end,bv,bx,fx,partial};
 }
 function bmCard(n,BC){return factsheetIntelligence(n,BC)}
 function factsheetIntelligence(n,BC){const d=factsheetCatalog[String(S.sc?.[n]||'')],isin=S.isin?.[n];if(!calc().open.some(h=>h.name===n&&h.type==='mf'))return '';if(!d||(isin&&!d.isins?.includes(isin)))return '<h2>Fund intelligence</h2><div class="card pad"><p class="mut">No validated DataHub factsheet available for this scheme yet.</p></div>';const expenses=expenseCard(d.expenseHistory);
