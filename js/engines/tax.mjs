@@ -35,7 +35,14 @@ export function capitalGainRules(saleDate,fy=fyOf(saleDate)){
  const revised=saleDate>='2024-07-23';
  return {eqST:revised?.20:.15,eqLT:revised?.125:.10,otLT:revised?.125:.20,exemption:fy<'2018-19'?Infinity:fy<'2024-25'?100000:125000,cess:.04,requiresReview:fy<'2018-19'||fy>='2026-27'};
 }
-function calculateTaxFY(L,fy,slab){const ledgerValid=L.ledgerValid!==false&&!L.some(g=>g.ledgerValid===false);const inputsValid=Number.isFinite(slab)&&slab>=0&&slab<=100&&/^\d{4}-\d{2}$/.test(fy)&&L.filter(g=>g.fy===fy).every(g=>['eqST','eqLT','slab','otLT'].includes(g.bucket)&&Number.isFinite(g.taxableGain??g.gain));const rt={eqST:0,eqLT:0,slab:0,otLT:0},pos={eqST:[0,0],eqLT:[0,0],otLT:[0,0]};
+function validFiscalYear(fy){
+ return typeof fy==='string'&&/^\d{4}-\d{2}$/.test(fy)&&Number(fy.slice(0,4))>=1900&&Number(fy.slice(5))===(Number(fy.slice(0,4))+1)%100;
+}
+function validSaleYear(lot,fy){
+ const date=lot.sell;
+ return typeof date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().slice(0,10)===date&&fyOf(date)===fy;
+}
+function calculateTaxFY(L,fy,slab){const ledgerValid=L.ledgerValid!==false&&!L.some(g=>g.ledgerValid===false);const inputsValid=Number.isFinite(slab)&&slab>=0&&slab<=100&&validFiscalYear(fy)&&L.filter(g=>g.fy===fy).every(g=>validSaleYear(g,fy)&&['eqST','eqLT','slab','otLT'].includes(g.bucket)&&Number.isFinite(g.taxableGain??g.gain));const rt={eqST:0,eqLT:0,slab:0,otLT:0},pos={eqST:[0,0],eqLT:[0,0],otLT:[0,0]};
 L.filter(g=>g.fy===fy).forEach(g=>{const gain=Number.isFinite(g.taxableGain)?g.taxableGain:g.gain;rt[g.bucket]+=gain;if(gain>0&&pos[g.bucket])pos[g.bucket][g.sell>='2024-07-23'?1:0]+=gain});
 const x={...rt},offsets=[],off=(f,t)=>{if(x[f]<0&&x[t]>0){const u=Math.min(-x[f],x[t]);x[f]+=u;x[t]-=u;offsets.push({from:f,to:t,amount:u})}};
 // Restricted long-term losses first, preserving flexible short-term losses.
