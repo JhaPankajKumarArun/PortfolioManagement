@@ -21,21 +21,24 @@ assert.equal(pStats(monthly).s3,null);
 
 const comparison = {open:[{name:'A',type:'mf',flows:[['2024-01-01',-9000]],valuation:{date:'2025-05-01'}}]};
 const compare = runInNewContext(
- src.slice(src.indexOf('function bmAt'),src.indexOf('function refreshBm'))+'\n(n,C)=>bmCard(n,bmCompare(n,C))',
+ src.slice(src.indexOf('function bmAt'),src.indexOf('function refreshBm'))+'\n(n,C)=>[chartBenchmarkValue(n,C),factsheetIntelligence(n)]',
  {
-  officialBenchmark:()=>({name:'NIFTY 500 TRI',verifiedAsOf:'2024-05-01'}),
+  fp:'MAX',officialBenchmark:()=>({name:'NIFTY 500 TRI',verifiedAsOf:'2024-05-01'}),
   officialRows:()=>[['2024-05-01',100],['2025-05-01',120]],
   fundPts:()=>[{v:10000}],fd:d=>d,xirr,pc:n=>String(n),cr:n=>String(n),esc:s=>s,
   calc:()=>comparison,S:{sc:{A:'1'}},factsheetCatalog:{1:{verifiedAsOf:'2025-04-30'}},expenseCard:()=>''
  });
-const card=compare('A',comparison);
-assert.match(card,/Benchmark value \(partial\)<\/small><b>12000/);
-assert.match(card,/2024-05-01 – 2025-05-01/);
-assert.doesNotMatch(card,/Unavailable/);
+const [hero,facts]=compare('A',comparison);
+assert.match(hero,/Benchmark TRI value \(partial\)/);
+assert.match(hero,/<strong>12000<\/strong>/);
+assert.match(hero,/2025-05-01/);
+assert.match(hero,/XIRR/);
+assert.doesNotMatch(facts,/Your benchmark comparison|Benchmark TRI value/);
+assert.match(facts,/Official benchmark/);
 comparison.open[0].flows=[['2024-05-01',-10000]];
-assert.match(compare('A',comparison),/Benchmark value<\/small><b>12000/);
+assert.doesNotMatch(compare('A',comparison)[0],/partial/);
 comparison.open[0].valuation.estimated=true;
-assert.match(compare('A',comparison),/Benchmark value<\/small><b>Unavailable/);
+assert.equal(compare('A',comparison)[0],'');
 
 const fullReplay=runInNewContext(
  src.slice(src.indexOf('function bmAt'),src.indexOf('function chartBenchmarkReplay'))+'\nstrictBenchmarkReplay',
@@ -46,14 +49,14 @@ const replay=fullReplay('A',since2018);
 assert.equal(replay.events[0][0],'2018-09-21');
 assert.ok(Math.abs(replay.bv-10000*23131.67/6763.82)<1e-8);
 
-const periodsStart=src.indexOf('function chartPeriodReturn');
-const periodsEnd=src.indexOf('function bmCompare',periodsStart);
+const periodsStart=src.indexOf('function chartBenchmarkValue');
+const periodsEnd=src.indexOf('function factsheetIntelligence',periodsStart);
 const selectStart=src.indexOf("document.addEventListener('click',e=>{const el=e.target.closest('[data-s],[data-fp]')");
-const nodes=Object.fromEntries(['#fchw','#fund-chart-return','#fund-hero-return','#tri-summary'].map(id=>[id,{}]));
+const nodes=Object.fromEntries(['#fchw','#fund-chart-return','#fund-hero-return','#tri-summary','#tri-hero'].map(id=>[id,{}]));
 const holding={open:[{name:'A',type:'mf',xirr:8,flows:[]}]};
 const periodContext={
  fp:'MAX',cur:'A',PERS:['1M','3M','MAX'],xirr,esc:s=>s,pc:n=>n.toFixed(2)+'%',
- $:id=>nodes[id],calc:()=>holding,fundChart:()=> 'chart',
+ fd:d=>d,cr:n=>String(n),$:id=>nodes[id],calc:()=>holding,fundChart:()=> 'chart',
  fundPts:(_,period)=>[{d:period==='1M'?'2025-02-01':'2024-12-01',v:period==='1M'?110:100},{d:'2025-03-01',v:112}],
  chartBenchmarkReplay:()=>({start:'2024-12-01',end:'2025-03-01',b:{name:'TRI'},bv:115,
   rows:[['2024-12-01',100],['2025-02-01',105],['2025-03-01',115]],path:[['2024-12-01',1]],events:[['2024-12-01',-100]]}),
@@ -67,6 +70,7 @@ assert.match(nodes['#fund-chart-return'].innerHTML,/Your 1M return/);
 assert.match(nodes['#tri-summary'].innerHTML,/TRI 1M return/);
 assert.match(nodes['#fund-chart-return'].innerHTML,/<b>1\.82%<\/b>/);
 assert.match(nodes['#tri-summary'].innerHTML,/<b>9\.52%<\/b>/);
+assert.match(nodes['#tri-hero'].innerHTML,/<strong>115<\/strong>.*9\.52% 1M return/);
 const first=nodes['#tri-summary'].innerHTML;
 select('3M');
 assert.match(nodes['#fund-hero-return'].innerHTML,/3M return/);
