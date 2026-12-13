@@ -1,10 +1,10 @@
-const CACHE_NAME = 'my-portfolio-pwa-v383-fund-metric-boxes';
+const CACHE_NAME = 'my-portfolio-pwa-v384-fund-metric-groups';
 const APP_SHELL = [
   './data/smallcap250-tri-2018-2020.json',
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
   './index.html',
-  './css/app.css?v=184',
+  './css/app.css?v=185',
   './js/engines/portfolio.mjs',
   './js/engines/ledger.mjs',
   './js/engines/valuation.mjs',
