@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v350-financial-overview';
+const CACHE_NAME = 'my-portfolio-pwa-v351-redemption-tax';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',

@@ -18,7 +18,18 @@ const taxClass=(n,S,type)=>{const ambiguous=new Set(S.tx.filter(t=>t?.name===n).
  }
 
 function mk(n,c,b,s,u,cost,pro,profile=null){const specified=profile?b>='2023-04-01'&&profile.specified:b>='2023-04-01'&&(c==='debt'||c==='listedDebt'||(s<'2025-04-01'&&['listedOther','other'].includes(c)));const months=c==='equity'?12:['listedOther','listedDebt'].includes(c)&&s>='2024-07-23'?12:s>='2024-07-23'?24:36;const lt=!specified&&addM(b,months)<s;return{name:n,cls:c,buy:b,sell:s,units:u,cost,pro,gain:pro-cost,lt,specified,review:(c==='equity'&&b<'2018-02-01')||(lt&&c!=='equity'&&s<'2024-07-23')||c==='other'||c==='debt',fy:fyOf(s),bucket:c==='equity'?(lt?'eqLT':'eqST'):(lt?'otLT':'slab')}}
-function calculateRealized(S,asOf=new Date(Date.now()+19800000).toISOString().slice(0,10)){const ledger=fifoLedger(S.tx,asOf,S.corporateActions??[]),ledgerValid=ledger.every(h=>h.unmatched<=1e-9&&!h.rejectedActions?.length&&!h.rejectedTransactions?.length);const result=ledger.flatMap(h=>h.sales.map(l=>({...mk(h.name,verifiedFundTaxProfile(S.taxProfiles?.[h.type]?.[h.name]?.[fyOf(l.sell)],l.sell)?.cls??taxClass(h.name,S,h.type),l.buy,l.sell,l.units,l.cost,l.proceeds,verifiedFundTaxProfile(S.taxProfiles?.[h.type]?.[h.name]?.[fyOf(l.sell)],l.sell)),type:h.type,...(l.folio?{folio:l.folio}:{}),classificationSource: verifiedFundTaxProfile(S.taxProfiles?.[h.type]?.[h.name]?.[fyOf(l.sell)],l.sell)?'verified-profile':S.cls?.[h.name]===taxClass(h.name,S,h.type)&&new Set(S.tx.filter(t=>t?.name===h.name).map(t=>t.type)).size===1?'manual':'inferred',review:true,ledgerValid})));const adjusted=applyRecordedTaxBasis(result,S.taxBasisAdjustments);Object.defineProperty(adjusted,'ledgerValid',{value:ledgerValid,enumerable:false});return adjusted}
+export function classifySale(S,h,l){
+ const profile=verifiedFundTaxProfile(S.taxProfiles?.[h.type]?.[h.name]?.[fyOf(l.sell)],l.sell);
+ const cls=profile?.cls??taxClass(h.name,S,h.type);
+ const manual=S.cls?.[h.name]===cls&&new Set(S.tx.filter(t=>t?.name===h.name).map(t=>t.type)).size===1;
+ return {...mk(h.name,cls,l.buy,l.sell,l.units,l.cost,l.proceeds,profile),type:h.type,
+  ...(l.folio?{folio:l.folio}:{}),classificationSource:profile?'verified-profile':manual?'manual':'inferred',review:true};
+}
+function calculateRealized(S,asOf=new Date(Date.now()+19800000).toISOString().slice(0,10)){
+ const ledger=fifoLedger(S.tx,asOf,S.corporateActions??[]);
+ const ledgerValid=ledger.every(h=>h.unmatched<=1e-9&&!h.rejectedActions?.length&&!h.rejectedTransactions?.length);
+ const result=ledger.flatMap(h=>h.sales.map(l=>({...classifySale(S,h,l),ledgerValid})));
+ const adjusted=applyRecordedTaxBasis(result,S.taxBasisAdjustments);Object.defineProperty(adjusted,'ledgerValid',{value:ledgerValid,enumerable:false});return adjusted}
 // Rate assumptions for eligible capital gains; not a complete income-tax computation.
 export function capitalGainRules(saleDate,fy=fyOf(saleDate)){
  const revised=saleDate>='2024-07-23';
@@ -122,3 +133,29 @@ export function discoverTaxHarvest(S,{date,slab,quotes=[],maxAge=7,feeRate=0}){
    return {lotKey:a?.lotKey,reason};
   }).filter(a=>a.reason);
  }
+
+
+export function redemptionEstimate(S,portfolio,date,slab,isElss,names){
+ const fy=fyOf(date),booked=calculateRealized(S,date);
+ const before=calculateTaxFY(booked,fy,slab);
+ if(!before.ready||!portfolio.ledgerValid)return {ready:false};
+ const sales=[];
+ let lock=0;
+ for(const h of portfolio.open){
+  if(names&&!names.includes(h.name))continue;
+  if(!Number.isFinite(h.price)||h.price<=0)return {ready:false};
+  for(const l of h.lots){
+   const proceeds=l.u*h.price;
+   if(h.type==='mf'&&isElss(h.name)&&addM(l.d,36)>date){lock+=proceeds;continue}
+   sales.push(classifySale(S,h,{buy:l.d,sell:date,units:l.u,cost:l.u*l.p,proceeds,folio:l.folio}));
+  }
+ }
+ const after=calculateTaxFY([...booked,...sales],fy,slab);
+ if(!after.ready)return {ready:false};
+ const sum=lt=>sales.reduce((total,l)=>total+(l.lt===lt?l.gain:0),0);
+ const st=sum(false),lt=sum(true),gain=st+lt,tax=Math.max(0,after.tax-before.tax);
+ const factor=1+capitalGainRules(date).cess;
+ const stTax=(after.tEqST+after.tSlab-before.tEqST-before.tSlab)*factor;
+ const ltTax=(after.tEqLT+after.tOT-before.tEqLT-before.tOT)*factor;
+ return {ready:true,st,lt,gain,tax,post:gain-tax,lock,stTax,ltTax};
+}
