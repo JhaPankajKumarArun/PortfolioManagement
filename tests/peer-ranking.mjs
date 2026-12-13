@@ -33,3 +33,12 @@ const categoryKey=runInNewContext(source.slice(categoryStart,categoryEnd)+'\npee
 assert.equal(categoryKey('Equity Schemes - Small Cap Fund'),categoryKey('Equity Scheme - Small Cap Fund'));
 assert.equal(categoryKey(' Equity   Scheme – Small Cap Fund '),categoryKey('Equity Scheme - Small Cap Fund'));
 assert.notEqual(categoryKey('Equity Scheme - Small Cap Fund'),categoryKey('Equity Scheme - Mid Cap Fund'));
+
+context.PR={};
+context.PRBUSY=true;
+context.PRPROG='Loaded 1 of 4 funds…';
+context.peerLoad={name:'Held',owner:context.S,cat,code:'B',anchor,expected:4,coverage:{A:coverage.A}};
+const loading=render();
+assert.match(loading,/First Fund/);
+assert.match(loading,/Ranking pending/);
+assert.doesNotMatch(loading,/Your fund · #|Refresh the comparison/);
