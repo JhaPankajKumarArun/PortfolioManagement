@@ -50,3 +50,24 @@ const mixed={...fund,schemeCode:119588,isinGrowth:'A',isinDivReinvestment:'B'};
 const growth={...fund,schemeCode:119589,isinGrowth:'C',isinDivReinvestment:null};
 const holding={...fund,schemeCode:1,schemeName:'Held Small Cap Fund - Direct Growth'};
 assert.deepEqual(Array.from(categoryPeers([mixed,growth,holding],holding),f=>f.schemeCode),[119589,1]);
+
+const historyStart=source.indexOf('async function loadPeerNav');
+const historyEnd=source.indexOf('async function peersLoad',historyStart);
+const requests=[];
+const fetchPeer=runInNewContext(source.slice(historyStart,historyEnd)+'\nloadPeerNav',{
+ mfJson:async url=>{
+  requests.push(url);
+  if(url.includes('?'))throw Error('Timed out');
+  return {meta:{scheme_code:120828},data:[['2020-01-31',100],[anchor,200]]};
+ },
+ toRows:history=>history.data
+});
+assert.equal((await fetchPeer(120828,'2020-01-01',anchor)).length,2);
+assert.equal(requests.length,2);
+assert.match(requests[0],/startDate=/);
+assert.match(requests[1],/\/120828$/);
+context.peerLoad=null;
+context.PRBUSY=false;
+context.PR={[cat]:{anchor,coverage:{...coverage,E:{n:'Offline Fund',error:'NAV retrieval failed'}}}};
+assert.match(render(),/Your fund ranks #2 of 3 among loaded funds/);
+assert.match(render(),/Could not load 1 fund histories/);
