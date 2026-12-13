@@ -1,4 +1,4 @@
-let fp='MAX',FCH=null;
+let fp='MAX',FCH=null,fundChartMode='value';
 const PERS=['1M','3M','6M','1Y','3Y','MAX'];
 function fundPts(n,per,dates=null,marketOnly=false){const C=calc(),ser=pxSeries(C),tx=S.tx.filter(t=>t.name===n),td=per==='MAX'?today():C.open.find(h=>h.name===n)?.valuation?.date||today(),first=tx.reduce((d,t)=>t.date<d?t.date:d,td),months={'1M':1,'3M':3,'6M':6,'1Y':12,'3Y':36}[per];// The selected interval is measured from today, even when the latest NAV is from an earlier trading day.
 let s=months?addMD(today(),-months):first;if(s<first)s=first;if(s>td)s=td;const N=40,x0=dnum(s),x1=dnum(td),pts=[];
@@ -11,10 +11,50 @@ for(const d of dates||Array.from({length:N+1},(_,i)=>i===N?td:new Date((x0+(x1-x
 }
 return pts}
 const fcRead=p=>p.v===null?`<b>${fd(p.d)}</b><span>Value unavailable</span>`:`<b>${fd(p.d)}</b><span>Value ${cr(p.v)}</span><span>Invested ${cr(p.c)}</span><span class='${cls(p.v-p.c)}'>${p.c>0?cr(p.v-p.c)+' ('+pc((p.v-p.c)/p.c*100)+')':'–'}</span>${p.b!=null?`<span>Benchmark ${cr(p.b)}</span>`:''}`;
-function fundChart(n){const C=calc(),P=fundPts(n,fp),r=chartBenchmarkReplay(n,C);if(r){const dates=[...new Set([...P.map(p=>p.d),r.start,r.end].filter(d=>d>=P[0].d&&d<=P.at(-1).d))].sort();P.splice(0,P.length,...fundPts(n,fp,dates))}const BS=r?P.map(p=>{if(p.d<r.start||p.d>r.end)return null;const u=r.path.filter(x=>x[0]<=p.d).at(-1)?.[1],v=bmAt(r.rows,p.d);return u!=null&&v>0?u*v:null}):null;P.forEach((p,i)=>{p.b=BS?BS[i]:null;p.deposit=(C.open.find(h=>h.name===n)?.flows||[]).filter(f=>f[0]<=p.d).reduce((sum,f)=>sum-f[1]*Math.pow(1.07,(dnum(p.d)-dnum(f[0]))/365.25),0)});const all=P.map(p=>p.v).filter(Number.isFinite).concat(P.map(p=>p.deposit).filter(x=>x>0),P.map(p=>p.b).filter(x=>x!=null)),mn=fp==='MAX'||!all.length?0:Math.min(...all)*.97,mx=Math.max(1,...all)*1.04,x0=dnum(P[0].d),xr=Math.max(1,dnum(P[P.length-1].d)-x0);FCH={P};
+function chartModeControls(){
+ return `<div class="per" aria-label="Chart view">
+  <button type="button" data-fund-chart-mode="comparison" aria-pressed="${fundChartMode==='comparison'}" class="${fundChartMode==='comparison'?'on':''}">Performance</button>
+  <button type="button" data-fund-chart-mode="value" aria-pressed="${fundChartMode==='value'}" class="${fundChartMode==='value'?'on':''}">Holding value</button>
+ </div>`;
+}
+function rebaseFundSeries(quotes){
+ const paired=quotes.some(q=>q.fund>0&&q.index>0);
+ const opening=quotes.findIndex(q=>q.fund>0&&(!paired||q.index>0));
+ if(opening<0)return [];
+ const base=quotes[opening];
+ const change=(value,start)=>value>0&&start>0?100*(value/start-1):null;
+ return quotes.slice(opening).map(q=>({d:q.d,fund:change(q.fund,base.fund),index:change(q.index,base.index)}));
+}
+function performanceChart(n,C,P){
+ const series=pxSeries(C),index=officialRows(n),benchmark=officialBenchmark(n);
+ const end=C.open.find(h=>h.name===n&&h.type==='mf')?.valuation?.date;
+ const dates=[...new Set([...P.map(p=>p.d).filter(date=>date<=end),end].filter(Boolean))].sort();
+ const growth=rebaseFundSeries(dates.map(d=>({
+  d,fund:pxAt(series,n,d,true),
+  index:index?.length&&d<=index.at(-1)[0]?bmAt(index,d):null
+ })));
+ const periods=`<div class="per">${PERS.map(p=>`<button data-fp="${p}" class="${p===fp?'on':''}">${p}</button>`).join('')}</div>`;
+ if(growth.length<2){
+  FCH=null;
+  return chartModeControls()+'<p class="mut">Market price history is unavailable for this period.</p>'+periods;
+ }
+ const showIndex=growth.filter(p=>Number.isFinite(p.index)).length>1;
+ const read=p=>`<b>${fd(p.d)}</b><span>Fund NAV ${Number.isFinite(p.fund)?pc(p.fund):'Unavailable'}</span>${showIndex?`<span>${esc(benchmark?.name||'Benchmark')} ${Number.isFinite(p.index)?pc(p.index):'Unavailable'}</span>`:''}`;
+ const first=growth[0].d,last=growth.at(-1).d,offset=d=>dnum(d)-dnum(first);
+ const lines=[{pts:growth.map(p=>[offset(p.d),p.fund]),color:'var(--acc)',w:2.5}];
+ if(showIndex)lines.push({pts:growth.map(p=>[offset(p.d),p.index]),color:'var(--c2)',w:2});
+ const values=lines.flatMap(l=>l.pts.map(([,v])=>v)).filter(Number.isFinite);
+ const min=Math.min(0,...values),max=Math.max(0,...values),padding=Math.max(.25,(max-min)*.08);
+ FCH={P:growth,read};
+ return `${chartModeControls()}<div class="rd" id="fcr">${read(growth.at(-1))}</div>
+ <div class="fch">${lineChart(lines,Math.max(1,offset(last)),max+padding,0,[fd(first),fd(last)],min-padding,{format:pc,fill:false})}</div>
+ ${periods}<div class="key"><span><i style="background:var(--acc)"></i>Fund NAV</span>${showIndex?`<span><i style="background:var(--c2)"></i>${esc(benchmark?.name||'Benchmark')}</span>`:''}</div>
+ <p class="mut">Cumulative price change from ${fd(first)}. Contributions and withdrawals are excluded.${showIndex?'':' Benchmark history is unavailable for comparison.'}</p>`;
+}
+function fundChart(n){const C=calc(),P=fundPts(n,fp);if(fundChartMode==='comparison')return performanceChart(n,C,P);const r=chartBenchmarkReplay(n,C);if(r){const dates=[...new Set([...P.map(p=>p.d),r.start,r.end].filter(d=>d>=P[0].d&&d<=P.at(-1).d))].sort();P.splice(0,P.length,...fundPts(n,fp,dates))}const BS=r?P.map(p=>{if(p.d<r.start||p.d>r.end)return null;const u=r.path.filter(x=>x[0]<=p.d).at(-1)?.[1],v=bmAt(r.rows,p.d);return u!=null&&v>0?u*v:null}):null;P.forEach((p,i)=>{p.b=BS?BS[i]:null;p.deposit=(C.open.find(h=>h.name===n)?.flows||[]).filter(f=>f[0]<=p.d).reduce((sum,f)=>sum-f[1]*Math.pow(1.07,(dnum(p.d)-dnum(f[0]))/365.25),0)});const all=P.map(p=>p.v).filter(Number.isFinite).concat(P.map(p=>p.deposit).filter(x=>x>0),P.map(p=>p.b).filter(x=>x!=null)),mn=fp==='MAX'||!all.length?0:Math.min(...all)*.97,mx=Math.max(1,...all)*1.04,x0=dnum(P[0].d),xr=Math.max(1,dnum(P[P.length-1].d)-x0);FCH={P};
 const lines=[{pts:P.map(p=>[dnum(p.d)-x0,p.v]),color:'var(--acc)',w:3},{pts:P.map(p=>[dnum(p.d)-x0,p.deposit]),color:'var(--mut)',dash:1,w:1.5}],bp=P.map(p=>[dnum(p.d)-x0,p.b]),showBenchmark=bp.some((q,i)=>i>0&&q[1]!=null&&bp[i-1][1]!=null);if(showBenchmark)lines.push({pts:bp,color:'var(--c2)',w:2});
-return `<div class='rd' id='fcr'>${fcRead(P[P.length-1])}</div>${P.some(p=>p.v===null)?'<p class="mut">Gaps indicate unavailable valuations.</p>':''}<div class='fch'>${lineChart(lines,xr,mx,0,[fd(P[0].d),fd(P[P.length-1].d)],mn)}</div><div class='per'>${PERS.map(p=>`<button data-fp='${p}' class='${p===fp?'on':''}'>${p}</button>`).join('')}</div>${showBenchmark?`<div class='key'><span><i style='background:var(--acc)'></i>Your value</span><span><i style='background:var(--c2)'></i>${esc(r.b.name)}</span><span><i class='dash'></i>7% deposit</span></div><p class='mut' style='font-size:11px'>${esc(r.note)}</p>`:C.open.some(h=>h.name===n&&h.type==='mf')?'':''}`}
-function fundSheet(n,keep){if(!keep){fundCompareMonths=60;fundPeersExpanded=true;}hn=n;cur=n;if(!keep)hq='';hlim=40;fp='MAX';const C=calc(),h=C.open.find(x=>x.name===n);
+return `${C.open.some(h=>h.name===n&&h.type==='mf')?chartModeControls():''}<div class='rd' id='fcr'>${fcRead(P[P.length-1])}</div>${P.some(p=>p.v===null)?'<p class="mut">Gaps indicate unavailable valuations.</p>':''}<div class='fch'>${lineChart(lines,xr,mx,0,[fd(P[0].d),fd(P[P.length-1].d)],mn)}</div><div class='per'>${PERS.map(p=>`<button data-fp='${p}' class='${p===fp?'on':''}'>${p}</button>`).join('')}</div>${showBenchmark?`<div class='key'><span><i style='background:var(--acc)'></i>Your value</span><span><i style='background:var(--c2)'></i>${esc(r.b.name)}</span><span><i class='dash'></i>7% deposit</span></div><p class='mut' style='font-size:11px'>${esc(r.note)}</p>`:C.open.some(h=>h.name===n&&h.type==='mf')?'':''}`}
+function fundSheet(n,keep){if(!keep){fundCompareMonths=60;fundPeersExpanded=true;}hn=n;cur=n;if(!keep)hq='';hlim=40;fp='MAX';const C=calc(),h=C.open.find(x=>x.name===n);if(!keep)fundChartMode=h?.type==='mf'?'comparison':'value';
 if(!h){sheet(`<div class='hh'>${av(n)}<h3>${esc(n)}</h3></div><p class='mut'>This fund is no longer held.</p><h2>Transactions</h2><div id='hl'>${histList()}</div>`);return}
 const pg=chgOf(h),td=today(),first=S.tx.filter(t=>t.name===n).reduce((a,t)=>t.date<a?t.date:a,'9999-12-31'),mths=Math.max(0,Math.round((dnum(td)-dnum(first))/30.44)),held=Math.floor(mths/12)+' yr'+(Math.floor(mths/12)===1?'':'s')+(mths%12?' '+mths%12+' mo':''),R=redeemSim([n]),
 F=h.flows.reduce((s,f)=>s-f[1]*Math.pow(1.07,(dnum(td)-dnum(f[0]))/365.25),0),plans=sips().filter(x=>x.name===n&&x.type===h.type),el=elssData().find(e=>e.name===n);
@@ -28,8 +68,14 @@ ${plans.length?`<h2>SIP</h2>${plans.map(sipCard).join('')}`:''}
 ${el?`<p class='ins' style='margin-top:12px'>ELSS: ${cr(el.free)} free to redeem, ${cr(el.locked)} locked${el.next?', next unlock '+fd(el.next):''}.</p>`:''}
 <label class='sw' style='margin-top:12px'><span><b>Tax saver (ELSS)</b><small>Each purchase is locked for 3 years</small></span><input type='checkbox' id='h-elss' ${isElss(n)?'checked':''}></label>
 <h2>Transactions</h2><div id='hl'>${histList()}</div><button class='btn danger' data-a='delh'>Remove this holding</button>`);bmEnsureAll();if(h.type==='mf')ensureFundPeers(n)}
-function fcScrub(e){const c=e.target.closest&&e.target.closest('.fch');if(!c||!FCH)return;const sv=c.querySelector('svg'),r=sv.getBoundingClientRect(),W=320,L=56,R=8,f=Math.min(1,Math.max(0,((e.clientX-r.left)/r.width*W-L)/(W-L-R))),p=FCH.P[Math.round(f*(FCH.P.length-1))],mk=sv.querySelector('#fmk'),xx=L+f*(W-L-R);if(mk){mk.setAttribute('x1',xx);mk.setAttribute('x2',xx)}$('#fcr').innerHTML=fcRead(p)}
+function fcScrub(e){const c=e.target.closest&&e.target.closest('.fch');if(!c||!FCH)return;const sv=c.querySelector('svg'),r=sv.getBoundingClientRect(),W=320,L=56,R=8,f=Math.min(1,Math.max(0,((e.clientX-r.left)/r.width*W-L)/(W-L-R))),target=dnum(FCH.P[0].d)+f*(dnum(FCH.P.at(-1).d)-dnum(FCH.P[0].d)),p=FCH.P.reduce((best,q)=>Math.abs(dnum(q.d)-target)<Math.abs(dnum(best.d)-target)?q:best),mk=sv.querySelector('#fmk'),xx=L+f*(W-L-R);if(mk){mk.setAttribute('x1',xx);mk.setAttribute('x2',xx)}$('#fcr').innerHTML=(FCH.read||fcRead)(p)}
 document.addEventListener('pointermove',fcScrub);document.addEventListener('pointerdown',fcScrub);
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-fund-chart-mode]');
+ if(!button||!$('#fchw'))return;
+ fundChartMode=button.dataset.fundChartMode;
+ $('#fchw').innerHTML=fundChart(cur);
+});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-s],[data-fp]');if(!el)return;if(el.dataset.s){lsort=el.dataset.s;render()}else{if(!PERS.includes(el.dataset.fp)||!$('#fchw'))return;fp=el.dataset.fp;refreshFundChart(cur,calc())}});
 let BMFAIL=0,BMBUSY=false;
 const NETMSG='Couldn’t reach mfapi.in. If this page is open inside Claude, use a copy hosted elsewhere.';

@@ -73,3 +73,18 @@ assert.match(nodes['#fund-hero-return'].innerHTML,/3M return/);
 assert.notEqual(nodes['#tri-summary'].innerHTML.match(/<b>(.*?)<\/b>/)[1],first.match(/<b>(.*?)<\/b>/)[1]);
 select('MAX');
 assert.match(nodes['#fund-chart-return'].innerHTML,/8\.00%/);
+
+const rebase=runInNewContext(
+ src.slice(src.indexOf('function rebaseFundSeries'),src.indexOf('function performanceChart'))+'\nrebaseFundSeries');
+const rebased=rebase([
+ {d:'2025-01-01',fund:90,index:null},
+ {d:'2025-01-02',fund:100,index:200},
+ {d:'2025-01-03',fund:null,index:210},
+ {d:'2025-01-04',fund:110,index:180}
+]);
+assert.equal(rebased[0].d,'2025-01-02');
+assert.equal(rebased[0].fund,0);
+assert.equal(rebased[0].index,0);
+assert.equal(rebased[1].fund,null);
+assert.equal(rebased[2].fund.toFixed(2),'10.00');
+assert.equal(rebased[2].index.toFixed(2),'-10.00');
