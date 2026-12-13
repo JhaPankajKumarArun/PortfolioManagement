@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v341-folio-csv';
+const CACHE_NAME = 'my-portfolio-pwa-v342-elss-ledger';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',

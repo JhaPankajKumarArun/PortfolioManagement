@@ -152,8 +152,22 @@ const act=A.filter(x=>x.active).sort((a,b)=>b.amt-a.amt),stp=A.filter(x=>!x.acti
 return `<section class='hero'><p class='lab'>Going out every month</p><h1>${cr(tot)}</h1><p class='sub'>${act.length} active SIP${act.length===1?'':'s'}, ${stp.length} stopped</p><div class='kp'><div><small>Per year</small><strong>${cr(tot*12)}</strong></div><div><small>Invested so far</small><strong>${cr(A.reduce((s,x)=>s+x.total,0))}</strong></div><div><small>Instalments</small><strong>${A.reduce((s,x)=>s+x.n,0)}</strong></div></div></section>${sipOptimizationCard(tot)}<h2>Monthly SIP outflow</h2><div class='card' style='padding:12px 16px'>${sipBars(A)}</div>${act.length?`<h2>Active</h2>${act.map(sipCard).join('')}`:''}${stp.length?`<h2>Stopped</h2>${stp.map(sipCard).join('')}`:''}<p class='mut note'>A SIP counts as active if its last instalment was within the past 40 days. Probable instalments are estimates, not confirmed mandates.</p>`}
 const isElss=n=>S.elss&&n in S.elss?S.elss[n]:/elss|tax sav|tax-sav|long term equity|tax plan|tax gain|taxgain|80c/i.test(n);
 const fd=s=>{const d=new Date(s+'T00:00:00Z');return d.getUTCDate()+' '+MN[d.getUTCMonth()]+' '+d.getUTCFullYear()};
-function lots(name){const L=[];S.tx.filter(t=>t.name===name).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.side==='buy'?-1:1)).forEach(t=>{if(t.side==='buy'){L.push({units:t.units,price:(t.units*t.price+(t.fee||0))/t.units,unlock:addM(t.date,36)})}else{let u=t.units;for(const l of L){if(u<=1e-9)break;const x=Math.min(l.units,u);l.units-=x;u-=x}}});return L.filter(l=>l.units>1e-6)}
-function elssData(){const td=today();return calc().open.filter(h=>isElss(h.name)).map(h=>{const L=lots(h.name);let free=0,fcost=0,locked=0;const by={};L.forEach(l=>{const v=l.units*h.price;if(l.unlock<=td){free+=v;fcost+=l.units*l.price}else{locked+=v;const k=l.unlock.slice(0,7),b=by[k]||(by[k]={v:0,n:0});b.v+=v;b.n++}});const up=L.map(l=>l.unlock).filter(u=>u>td).sort();return{name:h.name,free,gain:free-fcost,locked,by,next:up[0]||null,lastUnlock:L.length?L.map(l=>l.unlock).sort().pop():null}})}
+function elssData(){
+ const td=today();
+ return calc().open.filter(h=>h.type==='mf'&&isElss(h.name)).map(h=>{
+ const L=h.lots.filter(l=>l.u>1e-9).map(l=>({units:l.u,price:l.p,unlock:addM(l.d,36)}));
+ let free=0,fcost=0,locked=0;
+ const by={};
+ for(const l of L){
+  const v=l.units*h.price;
+  if(l.unlock<=td){free+=v;fcost+=l.units*l.price}
+  else{
+   locked+=v;
+   const k=l.unlock.slice(0,7),b=by[k]||(by[k]={v:0,n:0});
+   b.v+=v;b.n++;
+  }
+ }
+ const up=L.map(l=>l.unlock).filter(u=>u>td).sort();return{name:h.name,free,gain:free-fcost,locked,by,next:up[0]||null,lastUnlock:L.length?L.map(l=>l.unlock).sort().pop():null}})}
 function elssCard(){const E=elssData();if(!E.length)return '';const f=E.reduce((s,e)=>s+e.free,0),l=E.reduce((s,e)=>s+e.locked,0),nx=E.map(e=>e.next).filter(Boolean).sort()[0];return `<h2>Tax saver (ELSS)</h2><button class='hold' data-a='elss'><span class='av' style='background:var(--gain)'>80C</span><div class='hm'><b>${cr(l)} still locked</b><small>${nx?'Next unlock '+fd(nx):'Nothing left to unlock'}</small></div><div class='r'><b>${cr(f)}</b><small>free to redeem</small></div></button>`}
 const elssFund=e=>{const ks=Object.keys(e.by).sort();return `<div class='sipc'><b>${esc(e.name)}</b><p class='sa'>${cr(e.free)} <small>free to redeem${e.free>0?', gain '+cr(e.gain):''}</small></p><p class='mut'>${cr(e.locked)} still locked${e.next?', next unlock '+fd(e.next):''}</p>${ks.length?`<p class='mut' style='margin:10px 0 2px'><b>Upcoming unlocks</b></p>${ks.slice(0,6).map(k=>`<div class='ur'><span>${mlab(k)}</span><span>${e.by[k].n} instalment${e.by[k].n>1?'s':''}</span><b>${cr(e.by[k].v)}</b></div>`).join('')}<p class='mut'>${ks.length>6?(ks.length-6)+' more months. ':''}Fully unlocked by ${fd(e.lastUnlock)}.</p>`:`<p class='mut'>Every instalment has completed its 3 years.</p>`}</div>`};
 function elssSheet(){const E=elssData(),f=E.reduce((s,e)=>s+e.free,0),l=E.reduce((s,e)=>s+e.locked,0);sheet(`<h3>ELSS lock-in</h3><p class='mut' style='margin-bottom:12px'>Each instalment is locked for 3 years from its purchase date. Redemptions use the oldest units first.</p><div class='two' style='margin-bottom:12px'><div class='card' style='padding:10px 14px'><small class='mut'>Free to redeem</small><p class='sa2 g'><b>${cr(f)}</b></p></div><div class='card' style='padding:10px 14px'><small class='mut'>Still locked</small><p class='sa2'><b>${cr(l)}</b></p></div></div>${E.map(elssFund).join('')||`<p class='mut'>No ELSS funds found. Open a holding and switch on Tax saver (ELSS) if one is missing.</p>`}`)}

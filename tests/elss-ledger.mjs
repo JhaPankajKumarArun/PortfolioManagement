@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {calculatePortfolio} from '../js/engines/portfolio.mjs';
+import {addM} from '../js/engines/tax.mjs';
+const src=readFileSync(new URL('../js/controller.js',import.meta.url),'utf8');
+const today=()=> '2026-12-13';
+const trade=(date,folio,price,side='buy')=>({type:'mf',name:'ELSS',units:10,date,folio,price,side});
+const tx=[trade('2020-01-01','A',50),trade('2021-01-01','B',100),
+ trade('2025-01-01','B',200,'sell'),trade('2026-01-01','C',200)];
+const calc=()=>calculatePortfolio({tx,px:{ELSS:200},pxd:{ELSS:today()}},today());
+const data=runInNewContext(src.slice(src.indexOf('function elssData'),src.indexOf('function elssCard'))+'\nelssData',{calc,today,addM,isElss:()=>true});
+const [fund]=data();
+assert.equal(fund.gain,1500);
+assert.equal(fund.free,2000);
+assert.equal(fund.locked,2000);
+assert.equal(fund.next,'2029-01-01');
+tx.push({...trade('2023-12-13','A',100),fee:10},trade('2027-01-01','A',200));
+assert.equal(data()[0].gain,2490);
+assert.equal(data()[0].locked,2000);
