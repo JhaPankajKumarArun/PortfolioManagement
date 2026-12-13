@@ -413,3 +413,9 @@ html[data-privacy="amounts"] svg text,html[data-privacy="full"] svg text{visibil
 .fund-facts-info > summary::-webkit-details-marker{display:none}
 .fund-facts-info > summary h3{margin:0;display:flex;align-items:center;gap:8px}
 .fund-facts-info > summary span{color:var(--mut);font:600 16px/1 system-ui,sans-serif}
+
+.holding-benchmark{min-width:0;text-align:right}
+.holding-benchmark .holding-benchmark-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv.fund-metric-boxes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fund-metric-boxes>div{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.fund-metric-boxes>div>b{display:block;margin:3px 0 1px}

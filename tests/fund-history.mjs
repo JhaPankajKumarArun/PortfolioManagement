@@ -29,7 +29,8 @@ const compare = runInNewContext(
   calc:()=>comparison,S:{sc:{A:'1'}},factsheetCatalog:{1:{verifiedAsOf:'2025-04-30'}},expenseCard:()=>''
  });
 const [hero,facts]=compare('A',comparison);
-assert.match(hero,/Benchmark TRI value \(partial\)/);
+assert.match(hero,/NIFTY 500 TRI/);
+assert.match(hero,/· Partial/);
 assert.match(hero,/<strong>12000<\/strong>/);
 assert.match(hero,/2025-05-01/);
 assert.match(hero,/XIRR/);
