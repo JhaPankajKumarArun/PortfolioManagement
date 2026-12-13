@@ -96,7 +96,14 @@ let tm={d:'',rate:7},tmc={k:'',ser:null,pts:null,first:''};
 function pxSeries(C){const m=Object.create(null);
 const rejected=new Set(fifoLedger(S.tx,today(),S.corporateActions??[]).flatMap(h=>[...(h.rejectedTransactions??[]),...(h.rejectedSales??[])]).map(row=>row.row));
 S.tx.forEach((t,i)=>{if(t&&t.date<=today()&&t.price>0&&!rejected.has(i+1))(m[t.name]=m[t.name]||[]).push([t.date,t.price])});C.open.forEach(h=>{const d=S.pxd?.[h.name],p=S.px?.[h.name];if(d&&d<=today()&&p>0)(m[h.name]=m[h.name]||[]).push([d,p])});Object.values(m).forEach(a=>a.sort((x,y)=>x[0].localeCompare(y[0])));return m}
-function pxAt(ser,n,d){const types=new Set(S.tx.filter(t=>t?.name===n).map(t=>t.type));if(types.size>1)return null;const type=[...types][0],actions=S.corporateActions??[],basis=stockPriceBasis.get(n)??'unknown';const stockRows=(PWH?.[n]??[]).map(([date,price])=>[date,normalizeHistoricalPrice({price,date,name:n,type:'stock',basis,adjustedThrough:stockPriceCutoff.get(n),actions})]);const safeRows=rows=>(rows??[]).filter(([date])=>!actions.some(a=>a.name===n&&a.type===type&&a.date>date&&a.date<=d));return resolvePrice(d,[{rows:safeRows(ser[n]),source:'transaction or dated cache',estimated:true},{rows:type==='stock'?safeRows(stockRows):[],source:'stock history'},{rows:type==='mf'?safeRows(NH?.[n]?.d):[],source:'NAV history'}]).price}
+function pxAt(ser,n,d,marketOnly=false){const types=new Set(S.tx.filter(t=>t?.name===n).map(t=>t.type));if(types.size>1)return null;const type=[...types][0],actions=S.corporateActions??[],basis=stockPriceBasis.get(n)??'unknown';const stockRows=(PWH?.[n]??[]).map(([date,price])=>[date,normalizeHistoricalPrice({price,date,name:n,type:'stock',basis,adjustedThrough:stockPriceCutoff.get(n),actions})]);const safeRows=rows=>(rows??[]).filter(([date])=>!actions.some(a=>a.name===n&&a.type===type&&a.date>date&&a.date<=d));const cachedDate=S.pxd?.[n],cachedPrice=S.px?.[n];
+const quote=resolvePrice(d,[
+ {rows:marketOnly?[]:safeRows(ser[n]),source:'transaction or dated cache',estimated:true},
+ {rows:type==='stock'?safeRows(stockRows):[],source:'stock history'},
+ {rows:type==='mf'?safeRows(NH?.[n]?.d):[],source:'NAV history'},
+ {rows:marketOnly&&cachedDate?safeRows([[cachedDate,cachedPrice]]):[],source:'dated market cache'}
+]);
+return marketOnly&&quote.status!=='market'?null:quote.price}
 function snapAt(d,ser,wx){const hs=fifoLedger(S.tx,d,S.corporateActions??[]).map(h=>({...h,u:h.units,fl:h.flows,L:h.lots})),fl=hs.flatMap(h=>h.fl);
 const rows=hs.filter(h=>h.u>1e-9).map(h=>{h.price=pxAt(ser,h.name,d);h.value=Number.isFinite(h.price)&&h.price>0?h.u*h.price:null;h.xirr=wx&&h.value>0?xirr(h.fl.concat([[d,h.value]])):null;return h}),invalid=hs.some(h=>h.unmatched>1e-9||h.rejectedActions?.length||h.rejectedTransactions?.length),val=invalid||rows.some(h=>h.value===null)?null:rows.reduce((s,h)=>s+h.value,0),cost=rows.reduce((s,h)=>s+h.cost,0);
 return{rows,val,cost,invalid,xirr:fl.length&&val>0?xirr(fl.concat([[d,val]])):null}}

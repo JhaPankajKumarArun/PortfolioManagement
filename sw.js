@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v377-calendar-window';
+const CACHE_NAME = 'my-portfolio-pwa-v378-verified-return-prices';
 const APP_SHELL = [
   './data/smallcap250-tri-2018-2020.json',
   './js/vendor/pdf.min.js',

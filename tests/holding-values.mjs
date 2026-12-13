@@ -88,3 +88,15 @@ const monthPoints=weekendPoints('QA','1M');
 assert.equal(monthPoints[0].d,'2026-11-13');
 assert.equal(monthPoints.at(-1).d,'2026-12-11');
 assert.equal(weekendPoints('QA','MAX').at(-1).d,asOf);
+
+// Chart estimates may use a prior trade, but return endpoints need recent market quotes.
+S.tx=[{...buy,type:'mf'}];S.px={QA:104.2147};S.pxd={QA:'2026-12-11'};
+const openDate='2026-11-13',closeDate='2026-12-11';
+const stale=weekendPoints('QA','1M',[openDate,closeDate],true);
+assert.equal(stale[0].v,null);
+assert.equal(stale[1].v,100*104.2147);
+context.NH.QA={d:[['2026-11-12',101.8116],[closeDate,104.2147]]};
+const verified=weekendPoints('QA','1M',[openDate,closeDate],true);
+assert.equal(((verified[1].v/verified[0].v-1)*100).toFixed(2),'2.36');
+context.NH.QA.d[0][0]='2026-09-01';
+assert.equal(weekendPoints('QA','1M',[openDate,closeDate],true)[0].v,null);
