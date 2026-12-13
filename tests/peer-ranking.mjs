@@ -26,3 +26,10 @@ const historicalReturn=runInNewContext(source.slice(pricingStart,pricingEnd)+'\n
 const quotes=[['2021-12-10',100],['2026-12-11',200]];
 assert.equal(historicalReturn(quotes,'2021-12-13','2026-12-13'),1);
 assert.equal(historicalReturn(quotes,'2021-12-13','2026-12-15'),null);
+
+const categoryStart=source.indexOf('function peerCategory');
+const categoryEnd=source.indexOf('const catShort',categoryStart);
+const categoryKey=runInNewContext(source.slice(categoryStart,categoryEnd)+'\npeerCategory');
+assert.equal(categoryKey('Equity Schemes - Small Cap Fund'),categoryKey('Equity Scheme - Small Cap Fund'));
+assert.equal(categoryKey(' Equity   Scheme – Small Cap Fund '),categoryKey('Equity Scheme - Small Cap Fund'));
+assert.notEqual(categoryKey('Equity Scheme - Small Cap Fund'),categoryKey('Equity Scheme - Mid Cap Fund'));

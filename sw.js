@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v366-benchmark-history';
+const CACHE_NAME = 'my-portfolio-pwa-v367-peer-category';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
