@@ -276,3 +276,20 @@ test('saved plans remain accessible without open holdings',async({page})=>{
  await expect(page.locator('.financial-overview')).toContainText('1 of 1 on track');
  await expect(page.locator('.empty')).toContainText('Import a statement');
 });
+
+test('redemption preview and holding chart use the same ledger as Overview',async({page})=>{
+ const date=new Date().toISOString().slice(0,10);
+ const earlier=days=>new Date(Date.parse(date)-days*86400000).toISOString().slice(0,10);
+ const tx=[{type:'stock',name:'QA',side:'buy',date:earlier(60),units:100,price:100}];
+ const corporateActions=[{type:'stock',name:'QA',date:earlier(30),kind:'split',ratio:2}];
+ await seed(page,base,{tx,corporateActions,px:{QA:100},pxd:{QA:date}});
+ await page.goto(base);
+ await expect(page.locator('.overview-hero')).toBeVisible();
+ const result=await page.evaluate(()=>{
+  const preview=redeemSim(['QA']);
+  const chart=fundChart('QA');
+  return {tax:preview.tax,post:preview.post,value:fundPts('QA','MAX',[today()])[0].v,
+   gap:chart.includes('Gaps indicate unavailable'),invalid:chart.includes('NaN')};
+ });
+ expect(result).toEqual({tax:2080,post:7920,value:20000,gap:true,invalid:false});
+});

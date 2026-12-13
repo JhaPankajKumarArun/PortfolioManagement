@@ -29,3 +29,26 @@ S.corporateActions=[];
 const mf={...buy,type:'mf',folio:'A'};
 S.tx=[mf,{...mf,folio:'B',price:120,date:'2025-11-01'},{...mf,folio:'B',side:'sell',date:'2025-11-15'}];
 assert.equal(point().c,10000);
+
+const {dailyHoldingAggregate,holdingInvestorChange,dailyHoldingMarkup}=runInNewContext(
+ section('analytics','function holdingPeriodChange','function holdingSummaryHero')+
+ '({dailyHoldingAggregate,holdingInvestorChange,dailyHoldingMarkup})',{...context,holdingPeriods:['1D']});
+S.tx=[buy,{...buy,name:'B'}];
+S.pxd.B=end;
+S.px={QA:55,B:120};
+S.corporateActions=[split];
+context.PWH.QA=[['2025-12-11',50],[end,55]];
+context.PWH.B=[['2025-12-09',100],[end,120]];
+assert.equal(holdingInvestorChange(calc().open[0],'1D').pct,10);
+assert.equal(dailyHoldingAggregate(calc().open).gain,null);
+assert.match(dailyHoldingMarkup(calc().open),/Mixed valuation dates/);
+context.PWH.B[0][0]='2025-12-11';
+assert.equal(dailyHoldingAggregate(calc().open).gain,3000);
+S.corporateActions=[{...split,date:end}];
+context.PWH.QA[0][1]=100;
+context.stockPriceBasis.set('QA','raw');
+assert.equal(holdingInvestorChange(calc().open[0],'1D').pct,10);
+context.PWH.QA[0][1]=50;
+context.stockPriceBasis.set('QA','split-adjusted');
+context.stockPriceCutoff.set('QA',end);
+assert.equal(holdingInvestorChange(calc().open[0],'1D').pct,10);

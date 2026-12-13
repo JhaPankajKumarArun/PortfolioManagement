@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v352-holding-ledger';
+const CACHE_NAME = 'my-portfolio-pwa-v353-aligned-returns';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
