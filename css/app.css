@@ -419,6 +419,9 @@ html[data-privacy="amounts"] svg text,html[data-privacy="full"] svg text{visibil
 .kv.fund-metric-boxes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 12px}
 .kv.fund-metric-trailing{grid-template-columns:repeat(3,minmax(0,1fr))}
 .fund-metric-boxes>div{padding:10px 9px;border-radius:12px;background:color-mix(in srgb,var(--acc) 7%,var(--card));min-width:0}
+.fund-turnover-boxes>div{background:#edf0f8}
+:root[data-theme="dark"] .fund-turnover-boxes>div{background:#202d3b}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .fund-turnover-boxes>div{background:#202d3b}}
 .fund-metric-boxes>div>small{font-size:11px;line-height:1.3;overflow-wrap:anywhere}
 .fund-metric-boxes>div>b{display:block;margin:4px 0 2px;font-size:clamp(17px,4vw,21px);line-height:1.25;font-variant-numeric:tabular-nums}
 .fund-metric-boxes .fund-metric-reference{margin-top:5px}

@@ -186,7 +186,7 @@ return `<section class="card pad fund-facts-card">
  ${aum||average?`<div class="fund-aum">${aum?`<small>Assets under management</small><strong>${aum.unit==='Cr'?'₹':''}${format(aum)}</strong>`:''}${average?`<small>Average AUM ${average.unit==='Cr'?'₹':''}${format(average)}</small>`:''}</div>`:''}
  ${expenseSection}
  ${risk.length?`<h4 class="fund-metric-heading">Factsheet risk measures</h4><div class="fund-risk-strip">${renderMetrics(risk)}</div>`:''}
- ${turnover.length?`<h4 class="fund-metric-heading">Turnover</h4><div class="kv fund-metric-boxes">${renderMetrics(turnover)}</div>`:''}
+ ${turnover.length?`<h4 class="fund-metric-heading">Turnover</h4><div class="kv fund-metric-boxes fund-turnover-boxes">${renderMetrics(turnover)}</div>`:''}
  ${other.length?`<div class="kv fund-metric-boxes">${renderMetrics(other)}</div>`:''}
  ${managers?`<p class="mut">Fund managers: ${esc(managers)}</p>`:''}
  ${d.verifiedAsOf<new Date(Date.now()-62*864e5).toISOString().slice(0,10)?'<small class="mut">Latest factsheet unavailable; showing an older reporting period.</small>':''}
