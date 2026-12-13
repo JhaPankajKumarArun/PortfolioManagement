@@ -192,3 +192,30 @@ test('mobile overlap dialog closes and reopens without stale state',async({page}
  }
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).tx)).toEqual(mf.tx);
 });
+
+test('restore honors split inventory and failed CSV imports stay out of memory',async({page})=>{
+ await seed(page);await page.goto(base);
+ await nav(page,'data','Data management','more');
+ const split={...fixture,tx:[...fixture.tx,{...fixture.tx[0],side:'sell',units:15,date:'2024-03-01'}],
+  corporateActions:[{name:'QA Stock',type:'stock',kind:'split',ratio:2,date:'2024-02-01'}]};
+ await page.locator('#bk').fill(JSON.stringify(split));
+ page.once('dialog',d=>d.accept());
+ await page.locator('[data-a="restore"]').click();
+ await expect(page.locator('#msg')).toContainText('Restored');
+ await page.locator('#csvt').fill('scheme,date,type,units,nav,folio\nNew Fund,2025-01-01,buy,10,20,001');
+ await page.locator('[data-a=imppv]').click();
+ await expect(page.locator('#imp')).toContainText('Folio 001');
+ await page.evaluate(()=>{
+  const write=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(k,v){
+   if(k==='portfolio-v1'){Storage.prototype.setItem=write;throw new DOMException('Full','QuotaExceededError')}
+   return write.call(this,k,v);
+  };
+ });
+ await page.locator('[data-a=impgo]').click();
+ await expect(page.locator('#imp')).toContainText('portfolio is unchanged');
+ expect(await page.evaluate(()=>window.S.tx.length)).toBe(2);
+ await page.locator('[data-a=impgo]').click();
+ await expect(page.locator('.overview-hero')).toBeVisible();
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).tx.map(t=>t.folio||''))).toEqual(['','','001']);
+});
