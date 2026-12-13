@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v347-backup-reminder';
+const CACHE_NAME = 'my-portfolio-pwa-v348-module-exports';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',

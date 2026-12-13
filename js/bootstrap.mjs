@@ -19,11 +19,18 @@ import * as format from './core/format.mjs';
 import * as cache from './services/cache.mjs';
 import * as e0 from './engines/portfolio.mjs';
 import * as e1 from './engines/planning.mjs';
-import * as e4 from './engines/risk.mjs';
-import * as e5 from './engines/benchmark.mjs';
 import * as e6 from './engines/tax.mjs';
-// Temporary compatibility bridge; remove when feature modules migrate.
-Object.assign(globalThis,{resolvePrice,normalizeHistoricalPrice,fifoLedger,amfiProvider,marketProviders,financialFeatures,uiViews,refreshService,integrity},storage,format,cache,{xirr:e0.xirr,swpSim:e1.swpSim,safeW:e1.safeW,paMonthEnd:e4.paMonthEnd,pbmPrice:e5.pbmPrice,addM:e6.addM,fyOf:e6.fyOf,srt:e6.srt,mk:e6.mk,PA_RF:e4.PA_RF});
+// Classic scripts still use these bindings. Keep recovery and internal cache APIs module-only.
+const {$,persistPortfolio,persistReplacement,withLegacyGoals,storageFootprint,quotaSummary}=storage;
+const {pwPut,pwGet,pwAll,clearProviderNavCopies}=cache;
+Object.assign(globalThis,format,{
+ resolvePrice,normalizeHistoricalPrice,fifoLedger,amfiProvider,marketProviders,
+ financialFeatures,uiViews,refreshService,integrity,
+ $,persistPortfolio,persistReplacement,withLegacyGoals,storageFootprint,quotaSummary,
+ pwPut,pwGet,pwAll,clearProviderNavCopies,
+ xirr:e0.xirr,swpSim:e1.swpSim,safeW:e1.safeW,
+ addM:e6.addM,fyOf:e6.fyOf,srt:e6.srt,mk:e6.mk
+});
 Object.assign(globalThis,{recordError,diagnosticSummary,clearDiagnostics,fetchJsonWithTimeout,installAppHealth});
 installErrorHandlers(globalThis);
 function returnFromStartup(){throw new Error('Recovery required')}

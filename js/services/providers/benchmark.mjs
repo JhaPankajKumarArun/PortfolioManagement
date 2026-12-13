@@ -1,10 +1,7 @@
 import {fetchWithTimeout} from '../http.mjs';
 const names=Object.freeze({nifty50:'NIFTY 50',nifty500:'NIFTY 500',midcap150:'NIFTY MIDCAP 150',smallcap250:'NIFTY SMALLCAP 250'});
-const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-function iso(d){const m=/^(\d{2})[ -]([A-Za-z]{3})[ -](\d{4})$/.exec(d);if(!m)return null;const i=months.findIndex(x=>x.toLowerCase()===m[2].toLowerCase());if(i<0)return null;const v=m[3]+'-'+String(i+1).padStart(2,'0')+'-'+m[1];return validDate(v)?v:null}
 function validDate(d){return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d}
 export function validateRows(rows,asOf){if(!Array.isArray(rows)||rows.length<2||rows.some((x,i)=>!Array.isArray(x)||!validDate(x[0])||x[0]>asOf||typeof x[1]!=='number'||!Number.isFinite(x[1])||x[1]<=0||i&&x[0]<=rows[i-1][0]))throw Error('Invalid index history');return rows}
-export function parseOfficialTri(payload,id,asOf){const name=names[id];if(!name)throw Error('Unsupported official index');const raw=Array.isArray(payload)?payload:typeof payload.d==='string'?JSON.parse(payload.d):payload.d;if(!Array.isArray(raw))throw Error('Unexpected NSE response');const rows=raw.map(r=>{if(String(r['Index Name']).trim().toUpperCase()!==name)throw Error('Index identity mismatch');const v=r.TotalReturnsIndex;if(typeof v!=='string'&&typeof v!=='number'||String(v).trim()==='')throw Error('Missing gross TRI');return [iso(r.Date),Number(v)]}).sort((a,b)=>String(a[0]).localeCompare(String(b[0])));return validateRows(rows,asOf)}
 export function mergeBenchmarkRows(prior,next,asOf){const rows=new Map(prior||[]);for(const [d,v] of validateRows(next,asOf))rows.set(d,v);return validateRows([...rows].sort((a,b)=>a[0].localeCompare(b[0])),asOf)}
 export async function loadBenchmark(id,asOf,cached){
  if(!names[id]||!validDate(asOf))throw Error('Unsupported official TRI index');
