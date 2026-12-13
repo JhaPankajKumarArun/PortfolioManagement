@@ -165,18 +165,26 @@ const renderMetrics=entries=>entries.map(([key,v])=>`<div><small>${esc(labels[ke
 const riskKeys=['beta','sharpe','sortino','stddev','riskFreeRate'];
 const turnoverKeys=['equityTurnoverMultiple','grossTurnoverMultiple','equityTurnover','totalTurnover'];
 const risk=rows.filter(([k])=>riskKeys.includes(k)),turnover=rows.filter(([k])=>turnoverKeys.includes(k));
-const other=rows.filter(([k])=>!['aum','averageAum',...riskKeys,...turnoverKeys].includes(k));
-const chips=[S.pc?.[n]?.cat?.replace(/^.*? - /,''),metrics.schemeType,typeof metrics.inceptionDate==='string'?'Since '+fd(metrics.inceptionDate):null].filter(x=>typeof x==='string'&&x.trim());
+const expenseKeys=['directTER','regularTER','directBER','regularBER'];
+const other=rows.filter(([k])=>!['aum','averageAum',...riskKeys,...turnoverKeys,...expenseKeys].includes(k));
+const baseExpenses=[['Direct',metrics.directBER],['Regular',metrics.regularBER]]
+ .filter(([,v])=>v?.unit==='%'&&Number.isFinite(v.value)&&v.value>=0&&v.value<=10);
+const expenseMax=Math.max(.01,...baseExpenses.map(([,v])=>v.value));
+const expenseSection=baseExpenses.length?`<div class="fund-expenses fund-base-expenses">
+ <h4 class="fund-metric-heading">Expense ratios</h4><small class="mut">Base expense ratio · AMC factsheet</small>
+ ${baseExpenses.map(([name,v])=>`<div class="fund-expense-row"><span>${name}</span><div class="fund-range-track" aria-hidden="true"><i style="width:${100*v.value/expenseMax}%"></i></div><b>${v.value.toFixed(2)}%</b></div>`).join('')}
+ ${expenseCard(d.expenseHistory,true)}</div>`:expenses;
+const chips=[S.pc?.[n]?.cat?.replace(/^.*? - /,''),typeof metrics.schemeType==='string'&&/open[ -]+ended/i.test(metrics.schemeType)?'Open ended':null,typeof metrics.inceptionDate==='string'?'Since '+fd(metrics.inceptionDate):null].filter(x=>typeof x==='string'&&x.trim());
 const aum=Number.isFinite(metrics.aum?.value)?metrics.aum:null;
 const average=Number.isFinite(metrics.averageAum?.value)?metrics.averageAum:null;
 const managers=Array.isArray(metrics.fundManagers)?metrics.fundManagers.map(x=>typeof x==='string'?x:x?.name).filter(Boolean).join(', '):'';
 return `<section class="card pad fund-facts-card">
  <details class="fund-facts-info"><summary aria-label="Fund facts source and official benchmark"><h3>Fund facts <span aria-hidden="true">ⓘ</span></h3></summary>
  <p class="mut">AMC factsheet · ${esc(fd(d.verifiedAsOf))} · MutualFundDataHub</p>
- <p><small class="mut">Official benchmark</small><br><b>${esc(b?.name||'Unavailable')}</b></p></details>
+ <p><small class="mut">Official benchmark</small><br><b>${esc(b?.name||'Unavailable')}</b></p>${typeof metrics.schemeType==='string'?'<p class="mut">'+esc(metrics.schemeType)+'</p>':''}</details>
  ${chips.length?`<div class="fund-fact-chips">${chips.map(chip=>`<span>${esc(chip)}</span>`).join('')}</div>`:''}
  ${aum||average?`<div class="fund-aum">${aum?`<small>Assets under management</small><strong>${aum.unit==='Cr'?'₹':''}${format(aum)}</strong>`:''}${average?`<small>Average AUM ${average.unit==='Cr'?'₹':''}${format(average)}</small>`:''}</div>`:''}
- ${expenses}
+ ${expenseSection}
  ${risk.length?`<h4 class="fund-metric-heading">Factsheet risk measures</h4><div class="fund-risk-strip">${renderMetrics(risk)}</div>`:''}
  ${turnover.length?`<h4 class="fund-metric-heading">Turnover</h4><div class="kv fund-metric-boxes">${renderMetrics(turnover)}</div>`:''}
  ${other.length?`<div class="kv fund-metric-boxes">${renderMetrics(other)}</div>`:''}
@@ -190,12 +198,13 @@ let factsheetCatalog={},mappingBusy=false,mappingCacheLoaded=false;
 const mappingExpiry=new Map();
 const benchmarkIds={'nifty 50 tri':'nifty50','nifty 500 tri':'nifty500','nifty midcap 150 tri':'midcap150','nifty smallcap 250 tri':'smallcap250','nifty liquid index a-i':'liquid-ai'};
 function officialBenchmark(n){const code=String(S.sc?.[n]||''),isin=S.isin?.[n],d=factsheetCatalog[code];if(d&&typeof d.name==='string'&&d.name.trim()&&(!isin||d.isins?.includes(isin)))return {name:d.name,id:benchmarkIds[d.name.toLowerCase()]||null,verifiedAsOf:d.verifiedAsOf,source:d.source,provider:'AMC factsheet'};return null}
-function expenseCard(history){
+function expenseCard(history,compact=false){
  const date=Object.keys(history||{}).sort().at(-1);
  if(!date)return '';
  const labels={directTER:'Direct TER',regularTER:'Regular TER',directBER:'Direct BER',regularBER:'Regular BER'};
  const rows=Object.entries(history[date]?.metrics||{}).filter(([key,v])=>Object.hasOwn(labels,key)&&v?.unit==='%'&&Number.isFinite(v.value)&&v.value>=0&&v.value<=10);
  if(!rows.length)return '';
+ if(compact)return `<small class="mut fund-amfi-note">AMFI · ${esc(date)} · ${rows.map(([key,v])=>labels[key]+' '+v.value.toFixed(2)+'%').join(' · ')}</small>`;
  const max=Math.max(.01,...rows.map(([,v])=>v.value));
  return `<div class="fund-expenses"><h4 class="fund-metric-heading">Expense ratios</h4><small class="mut">AMFI · ${esc(date)}</small>
  ${rows.map(([key,v])=>`<div class="fund-expense-row"><span>${labels[key]}</span><div class="fund-range-track" aria-hidden="true"><i style="width:${100*v.value/max}%"></i></div><b>${v.value.toFixed(2)}%</b></div>`).join('')}</div>`;
@@ -357,13 +366,13 @@ const renderReturns=rows=>rows.map(({label,value,median})=>`<div class="fund-ret
  ${Number.isFinite(value)?`<i style="left:${position(Math.min(0,value))}%;width:${Math.abs(position(value)-position(0))}%"></i>`:''}
  ${Number.isFinite(median)?`<em style="left:${position(median)}%"></em>`:''}</div>
  <small class="mut">Median ${display(median)}</small></div>`).join('');
-return `<div class='card pad fund-return-card'><h3>Risk &amp; Returns</h3><p class='mut'>Calculated from NAV history${P.anchor?' · '+esc(fd(P.anchor)):''}</p>
+return `<div class='card pad fund-return-card'><div class='fund-return-heading'><h3>Risk &amp; Returns</h3>${P.anchor?`<small class='mut'>As of ${esc(fd(P.anchor))}</small>`:''}</div>
 <div class="fund-return-key"><span>This fund</span><span>Category median</span></div>
 <h4 class='fund-metric-heading'>Trailing returns</h4>${renderReturns(returnRows.slice(0,3))}
 <h4 class='fund-metric-heading'>SIP XIRR</h4>${renderReturns(returnRows.slice(3))}
-<h4 class='fund-metric-heading'>3-year risk measures</h4><div class='kv fund-metric-boxes'>${item('Volatility','sd','%')}${item('Max drawdown','md','%')}${item('Sharpe ratio','sh','')}${item('Sortino ratio','so','')}${item('Beta','be','')}${item('Alpha','al','%')}</div>
-<p class='mut' style='margin-top:12px'>Category figures are medians. Sharpe and Sortino use a 6.5% risk-free rate. Beta and alpha compare with the category average${m.beB!=null?'; against your benchmark, beta is '+m.beB.toFixed(2)+' and alpha '+fm(m.alB,'%'):''}.</p>
-<label style='margin:14px 0 0'>Expense ratio, % a year (from the factsheet)<input data-ter type='number' step='0.01' inputmode='decimal' value='${ter==null?'':ter}' placeholder='e.g. 0.65'></label><p class='mut' id='terc' style='margin-top:6px'>${ter&&h?'Costs about '+cr(h.value*ter/100)+' a year at today’s value.':'Enter an annual expense ratio to estimate the cost on your holding.'}</p></div>
+<details class='fund-risk-more'><summary>3-year risk measures</summary><div class='kv fund-metric-boxes'>${item('Volatility','sd','%')}${item('Max drawdown','md','%')}${item('Sharpe ratio','sh','')}${item('Sortino ratio','so','')}${item('Beta','be','')}${item('Alpha','al','%')}</div>
+<p class='mut' style='margin-top:12px'>Category figures are medians. Sharpe and Sortino use a 6.5% risk-free rate. Beta and alpha compare with the category average${m.beB!=null?'; against your benchmark, beta is '+m.beB.toFixed(2)+' and alpha '+fm(m.alB,'%'):''}.</p></details>
+<details class='fund-risk-more'><summary>Estimate your annual expenses</summary><label style='margin:14px 0 0'>Expense ratio, % a year (from the factsheet)<input data-ter type='number' step='0.01' inputmode='decimal' value='${ter==null?'':ter}' placeholder='e.g. 0.65'></label><p class='mut' id='terc' style='margin-top:6px'>${ter&&h?'Costs about '+cr(h.value*ter/100)+' a year at today’s value.':'Enter an annual expense ratio to estimate the cost on your holding.'}</p></details></div>
 <div class='card pad'><h3>Category metrics · ${esc(catShort(pcx.cat))}</h3><p class='sa'>${rk?'#'+rk.rank+' of '+rk.total:'Not ranked'} <small>on ${esc(meta[1])}</small></p>${rk?`<div class='stk' style='margin:8px 0'><i style='width:${((rk.total-rk.rank+1)/rk.total*100).toFixed(2)}%;background:var(--gain)'></i><i style='flex:1;background:var(--line)'></i></div><p class='mut'>${m[RK]==null?'':'This fund: '+fm(m[RK],meta[2])+'. Category median: '+fm(medOf(L,RK),meta[2])+'. '}Top ${Math.ceil(rk.rank/rk.total*100)}% of Direct plans in the category.</p>`:`<p class='mut'>This fund has too little history for that measure.</p>`}<div class='chips' style='margin:10px 0 0'>${PM.map(x=>`<button data-rk='${x[0]}' class='${RK===x[0]?'sel':''}'>${x[1].replace(', 3Y',' 3Y')}</button>`).join('')}</div><button class='btn ghost' data-a='peerslist'>See all ${L.length} funds</button><p class='mut' style='margin-top:10px'>Data loaded ${age<1?'today':age+' day'+(age>1?'s':'')+' ago'}. <button class='mini' data-a='peersgo' style='margin:0 0 0 6px'>Refresh</button></p></div>`}
 function peersSheet(n,key){PK=key||PK;const pcx=S.pc&&S.pc[n],P=pcx&&PR[pcx.cat];if(!P)return;const L=Object.entries(P.list).map(([c,v])=>Object.assign({c},v)),dir=Object.fromEntries(PM.map(x=>[x[0],x[3]])),meta=PM.find(x=>x[0]===PK),v=L.filter(x=>x[PK]!=null).sort((a,b)=>dir[PK]>0?b[PK]-a[PK]:a[PK]-b[PK]);
 sheet(`<div class='hh'><div class='hm'><h3>${esc(catShort(pcx.cat))}</h3><small class='mut'>${L.length} Direct plans, sorted by ${esc(meta[1])}${v.length<L.length?' ('+(L.length-v.length)+' left out, too new for this measure)':''}</small></div></div><div class='chips'>${PM.map(x=>`<button data-pk='${x[0]}' class='${PK===x[0]?'sel':''}'>${x[1].replace(', 3Y',' 3Y')}</button>`).join('')}</div><div id='pl'>${peerRows(v,pcx.code,meta)}</div><button class='btn ghost' data-a='peerback'>Back to the fund</button>`)}

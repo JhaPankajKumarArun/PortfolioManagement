@@ -447,3 +447,20 @@ html[data-privacy="amounts"] svg text,html[data-privacy="full"] svg text{visibil
 .fund-return-row{display:grid;gap:5px;margin:3px 0 6px}
 .fund-return-values{display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--mut);font-size:13px}
 .fund-return-values strong{font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+
+.fund-facts-card,.fund-return-card{gap:8px}
+.fund-facts-card h3,.fund-return-card h3{font:700 20px/1.25 system-ui,sans-serif;letter-spacing:-.02em}
+.fund-facts-info>summary{min-height:36px}
+.fund-fact-chips{gap:5px}
+.fund-fact-chips span{white-space:nowrap;font-size:11px;padding:4px 8px}
+.fund-aum{margin:4px 0;padding:4px 0}
+.fund-expense-row{grid-template-columns:64px minmax(0,1fr) 52px}
+.fund-base-expenses .fund-expense-row i{background:var(--gain)}
+.fund-base-expenses .fund-expense-row+.fund-expense-row i{background:var(--c2)}
+.fund-amfi-note{display:block;margin-top:8px;font-size:11px;line-height:1.4}
+.fund-return-heading{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px}
+.fund-return-heading h3{margin:0}
+.fund-return-heading small{font-size:11px}
+.fund-return-row{margin:1px 0 3px}
+.fund-risk-more{border-top:1px solid var(--line);margin-top:8px}
+.fund-risk-more>summary{cursor:pointer;padding:12px 0 5px;font-size:13px;font-weight:650}

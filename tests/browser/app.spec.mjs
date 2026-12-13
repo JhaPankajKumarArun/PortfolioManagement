@@ -328,7 +328,7 @@ test('fund performance chart compares growth and switches to holding value on mo
  const intelligence=page.getByRole('region',{name:'Fund Intelligence'});
  await expect(intelligence.getByRole('heading',{name:'Risk & Returns'})).toBeVisible();
  await expect(intelligence.locator('.fund-return-row')).toHaveCount(5);
- await expect(intelligence.getByRole('heading',{name:'3-year risk measures'})).toBeVisible();
+ await expect(intelligence.getByText('3-year risk measures',{exact:true})).toBeVisible();
  await expect(intelligence.locator('.fund-aum')).toContainText('42,000.00 Cr');
  await expect(intelligence.getByRole('heading',{name:'Peer comparison'})).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'Peer comparison'})).toBeVisible();
