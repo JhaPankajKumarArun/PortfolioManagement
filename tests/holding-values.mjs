@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import {fifoLedger} from '../js/engines/ledger.mjs';
-import {calculatePortfolio} from '../js/engines/portfolio.mjs';
+import {calculatePortfolio,xirr} from '../js/engines/portfolio.mjs';
 import {resolvePrice,normalizeHistoricalPrice} from '../js/engines/valuation.mjs';
 function section(file,from,to){
  const src=readFileSync(new URL('../js/'+file+'.js',import.meta.url),'utf8');
@@ -62,3 +62,15 @@ assert.equal(dailyHoldingAggregate(calc().open).gain,2500);
 assert.equal(dailyHoldingAggregate(calc().open).carried,1);
 context.PWH.B=[];
 assert.equal(dailyHoldingAggregate(calc().open).gain,null);
+
+// A rejected oversale cannot replace the historical trade price or produce a usable snapshot.
+S.tx=[buy,{...buy,date:'2025-12-01',side:'sell',units:120,price:200}];
+S.px={};S.pxd={};
+const historical=runInNewContext(section('planning','function pxSeries','function tmData')+
+ '({pxSeries,snapAt})',{...context,xirr});
+const prices=historical.pxSeries({open:[]});
+assert.equal(prices.QA.length,1);
+assert.equal(prices.QA[0][1],100);
+assert.equal(historical.snapAt(end,prices).val,null);
+assert.equal(historical.snapAt(end,prices).invalid,true);
+assert.equal(historical.snapAt(buy.date,prices).val,10000);

@@ -15,3 +15,4 @@ assert.equal(outlook.valid.length,2);
 assert.equal(outlook.onTrack,1);
 assert.equal(outlook.extra,2000);
 assert.equal(outlook.rows[2].index,2);
+assert.equal(goalProjection({...g,target:1,saved:1e308,years:50,rate:40}),null);

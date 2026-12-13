@@ -68,8 +68,17 @@ if(!S.sample)S.tx.forEach((t,i)=>{
 R.slice(1).forEach((r,i)=>{const ln=i+2,name=(r[c.name]||'').trim(),date=pd(r[c.date]||''),side=sd(r[c.side]||'');let u=Math.abs(num(r[c.units])),p=num(r[c.price]);const a=Math.abs(num(r[c.amount]));
 if(!(p>0)&&a>0&&u>0)p=a/u;if(!(u>0)&&a>0&&p>0)u=a/p;
 if(!name||!date||!side||!(u>0)||!(p>0)){skip.push([ln,!name?'name is empty':!date?'date not recognised':!side?'not a buy or sell':'units or price missing']);return}
-const ex=S.tx.find(t=>t.name===name),type=ex?ex.type:IM.mode==='auto'?(mfH?'mf':'stock'):IM.mode;
-const fee=c.fee>=0?Math.abs(num(r[c.fee])):0;
+const knownTypes=new Set((S.sample?[]:S.tx).filter(t=>t.name===name).map(t=>t.type));
+const hasFolio=!!r[c.folio]?.trim();
+const type=IM.mode!=='auto'?IM.mode:hasFolio||mfH?'mf':knownTypes.size===1?[...knownTypes][0]:'stock';
+if(hasFolio&&type!=='mf'){skip.push([ln,'A folio is present. Choose the mutual fund import mode.']);return}
+if(IM.mode==='auto'&&!hasFolio&&knownTypes.size>1&&!mfH){skip.push([ln,'Asset type is ambiguous. Choose an import mode.']);return}
+const feeText=(r[c.fee]??'').trim();
+const feeValue=feeText.replace(/^₹\s*/,'').replace(/−/g,'-').replace(/^\((.+)\)$/,'-$1');
+const fee=feeText?Math.abs(Number(feeValue.replaceAll(',',''))):0;
+if(feeText&&(!/^[+-]?(?:\d+(?:\.\d*)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,2}(?:,\d{2})*,\d{3}(?:\.\d+)?|\.\d+)$/.test(feeValue)||!Number.isFinite(fee))){
+ skip.push([ln,'Invalid transaction fee']);return;
+}
 const sip=side==='buy'&&/\bsip\b|systematic|\bsys\./i.test(r[c.side]||'');
 const folio=folioOf({type,folio:r[c.folio]});
 const trade={type,side,name,date,units:u,price:p,...(folio?{folio}:{}),...(fee?{fee}:{}),sip};
