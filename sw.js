@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v356-benchmark-balance';
+const CACHE_NAME = 'my-portfolio-pwa-v357-period-capital';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',

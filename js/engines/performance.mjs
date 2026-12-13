@@ -4,12 +4,17 @@ const groups=new Map(),types=new Map();
 for(const t of S.tx){if(!t){missing.push('Invalid transaction');continue;}const key=JSON.stringify([t.type,t.name]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(t);if(!types.has(t.name))types.set(t.name,new Set());types.get(t.name).add(t.type);}
 groups.forEach(tx=>{const {name:n,type}=tx[0],ambiguous=types.get(n).size>1;const actions=(S.corporateActions??[]).filter(a=>a.name===n&&a.type===type);
 const opening=fifoLedger(tx,start,actions)[0],closing=fifoLedger(tx,end,actions)[0];
-const u0=opening?.units??0,u1=closing?.units??0;let c=0,d=0;
-for(const [date,flow] of closing?.flows??[]){if(date>start&&date<=end){if(flow<0)moneyIn-=flow;else moneyOut+=flow;c-=flow;d-=flow*(dnum(end)-dnum(date))/span}}
+const u0=opening?.units??0,u1=closing?.units??0;let c=0,d=0,hasFlow=false;
+for(const [date,flow] of closing?.flows??[]){if(date>start&&date<=end){hasFlow=true;if(flow<0)moneyIn-=flow;else moneyOut+=flow;c-=flow;d-=flow*(dnum(end)-dnum(date))/span}}
 const invalid=!!(closing&&(closing.unmatched>1e-9||closing.rejectedActions?.length||closing.rejectedTransactions?.length));
 if(invalid)missing.push(n);
-const sp=u0>1e-9?(ambiguous?null:pxAt(ser,n,start)):null,ep=u1>1e-9?(ambiguous?null:pxAt(ser,n,end)):null;if(u0>1e-9&&!(Number.isFinite(sp)&&sp>0)||u1>1e-9&&!(Number.isFinite(ep)&&ep>0))missing.push(n);const a0=u0>1e-9?(Number.isFinite(sp)&&sp>0?u0*sp:null):0,a1=u1>1e-9?(Number.isFinite(ep)&&ep>0?u1*ep:null):0;if(u0>1e-9||c!==0||u1>1e-9){rows.push({n,type,v0:a0,v1:a1,cf:c,gain:invalid||a0===null||a1===null?null:a1-a0-c,den:a0===null?null:a0+d});v0+=a0;v1+=a1;cf+=c;den+=a0+d;
-const h=tx[0],sh=PWH&&PWH[n],stockCovered=h&&h.type==='stock'&&sh&&sh.length&&dnum(start)>=dnum(sh[0][0])&&dnum(end)<=dnum(sh[sh.length-1][0]);if(h&&h.type==='stock'&&!stockCovered||h&&h.type==='mf'&&(!navCovers(n,start)||!navCovers(n,end)))est=true}});
+const sp=u0>1e-9?(ambiguous?null:pxAt(ser,n,start)):null,ep=u1>1e-9?(ambiguous?null:pxAt(ser,n,end)):null;if(u0>1e-9&&!(Number.isFinite(sp)&&sp>0)||u1>1e-9&&!(Number.isFinite(ep)&&ep>0))missing.push(n);const a0=u0>1e-9?(Number.isFinite(sp)&&sp>0?u0*sp:null):0,a1=u1>1e-9?(Number.isFinite(ep)&&ep>0?u1*ep:null):0;if(u0>1e-9||hasFlow||u1>1e-9){rows.push({n,type,v0:a0,v1:a1,cf:c,gain:invalid||a0===null||a1===null?null:a1-a0-c,den:a0===null?null:a0+d});v0+=a0;v1+=a1;cf+=c;den+=a0+d;
+// Only open endpoints need a quote. A wide date range can still contain gaps.
+const covered=date=>type==='mf'?navCovers(n,date):(PWH?.[n]??[]).some(([day,price])=>
+ day<=date&&dnum(date)-dnum(day)<=7&&Number.isFinite(price)&&price>0&&
+ !actions.some(a=>a.date>day&&a.date<=date));
+if((u0>1e-9&&!covered(start))||(u1>1e-9&&!covered(end)))est=true;
+}});
 if(missing.length)return {hist:true,missing,v0:null,v1:null,cf,gain:null,pct:null,vch:null,vpct:null,rows,est:true,start,end,moneyIn,moneyOut};
 const gain=v1-v0-cf;return{hist:missing.length>0,missing,v0,v1,cf,gain,pct:den>0&&Number.isFinite(gain/den*100)?gain/den*100:null,vch:v1-v0,vpct:v0>0&&Number.isFinite((v1-v0)/v0*100)?(v1-v0)/v0*100:null,rows,est,start,end,moneyIn,moneyOut}}
 
