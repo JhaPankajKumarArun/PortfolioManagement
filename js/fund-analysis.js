@@ -1,6 +1,6 @@
 let fp='MAX',FCH=null;
 const PERS=['1M','3M','6M','1Y','3Y','MAX'];
-function fundPts(n,per,dates=null){const C=calc(),ser=pxSeries(C),tx=S.tx.filter(t=>t.name===n),td=per==='MAX'?today():C.open.find(h=>h.name===n)?.valuation?.date||today(),first=tx.reduce((d,t)=>t.date<d?t.date:d,td),dd={'1M':30,'3M':91,'6M':182,'1Y':365,'3Y':1096}[per];let s=dd?new Date(dnum(td)*864e5-dd*864e5).toISOString().slice(0,10):first;if(s<first)s=first;const N=40,x0=dnum(s),x1=dnum(td),pts=[];
+function fundPts(n,per,dates=null){const C=calc(),ser=pxSeries(C),tx=S.tx.filter(t=>t.name===n),td=per==='MAX'?today():C.open.find(h=>h.name===n)?.valuation?.date||today(),first=tx.reduce((d,t)=>t.date<d?t.date:d,td),months={'1M':1,'3M':3,'6M':6,'1Y':12,'3Y':36}[per];let s=months?addMD(td,-months):first;if(s<first)s=first;const N=40,x0=dnum(s),x1=dnum(td),pts=[];
 for(const d of dates||Array.from({length:N+1},(_,i)=>i===N?td:new Date((x0+(x1-x0)*i/N)*864e5).toISOString().slice(0,10))){
  const ledger=fifoLedger(tx,d,(S.corporateActions??[]).filter(a=>a.name===n));
  const h=ledger[0],price=pxAt(ser,n,d);
@@ -48,18 +48,23 @@ function chartBenchmarkReplay(name,C){
  return {b,rows,start,end,path,partial:true,events:[[start,-opening],...h.flows.filter(f=>f[0]>start&&f[0]<=end)],bv:units*bmAt(rows,end),note:'Historical comparison using current official benchmark '+fd(start)+' – '+fd(end)+': starts at your holding value on the first available TRI date; later cash flows matched. Earlier benchmark assignments are not verified.'};
 }
 function chartBenchmarkValue(name,C){const r=chartBenchmarkReplay(name,C);if(!r)return '';const first=r.h?.flows?.map(f=>f[0]).sort()[0]||C.open.find(h=>h.name===name)?.flows?.map(f=>f[0]).sort()[0];return `<div style='text-align:right'><small>Benchmark TRI value${r.start!==first?' (partial)':''}<span style='display:block;font-size:.8em;opacity:.85'>${fd(r.end)}</span></small><strong style='display:block'>${cr(r.bv)}</strong></div>`}
-function chartPeriodXirr(events,start,end,opening,closing){
+function chartPeriodReturn(events,start,end,opening,closing,annualized){
  if(!(start<end)||!Number.isFinite(opening)||opening<0||!Number.isFinite(closing)||closing<0)return null;
- return xirr([[start,-opening],...events.filter(([date])=>date>start&&date<=end),[end,closing]]);
+ const flows=events.filter(([date,amount])=>date>start&&date<=end&&amount!==0);
+ if(!annualized&&!flows.length)return opening>0?(closing/opening-1)*100:null;
+ const x=xirr([[start,-opening],...flows,[end,closing]]);
+ if(annualized||!Number.isFinite(x))return x;
+ const years=(Date.parse(end)-Date.parse(start))/31536000000;
+ return Math.expm1(Math.log1p(x/100)*years)*100;
 }
 function fundChartReturn(name,C,hero=false){
  const h=C.open.find(row=>row.name===name);
  let rate=h?.xirr;
  if(fp!=='MAX'){
   const points=fundPts(name,fp),first=points[0],last=points.at(-1);
-  rate=C.ledgerValid===false?null:chartPeriodXirr(h?.flows??[],first.d,last.d,first.v,last.v);
+  rate=C.ledgerValid===false?null:chartPeriodReturn(h?.flows??[],first.d,last.d,first.v,last.v,!fp.endsWith('M'));
  }
- const label=fp==='MAX'?(hero?'Annualized XIRR':'Your returns (XIRR)'):(hero?fp+' annualized XIRR':'Your '+fp+' return (annualized XIRR)');
+ const label=fp==='MAX'?(hero?'Annualized XIRR':'Your returns (XIRR)'):(hero?'':'Your ')+fp+(fp.endsWith('M')?' return':' annualized XIRR');
  const value=Number.isFinite(rate)?pc(rate):'–';
  return hero?`<small>${label}</small><strong style="display:block">${value}</strong>`:
   `<div><i style="background:var(--acc)"></i>${label}<b>${value}</b></div>`;
@@ -77,9 +82,9 @@ function chartBenchmarkSummary(name,C){
    const units=r.path.findLast(([day])=>day<=date)?.[1],price=bmAt(r.rows,date);
    return Number.isFinite(units)&&price>0?units*price:null;
   };
-  rate=chartPeriodXirr(r.events,start,end,valueAt(start),valueAt(end));
+  rate=chartPeriodReturn(r.events,start,end,valueAt(start),valueAt(end),!fp.endsWith('M'));
  }
- const label=fp==='MAX'?'XIRR'+(r.partial?' (partial)':''):fp+' annualized XIRR';
+ const label=fp==='MAX'?'XIRR'+(r.partial?' (partial)':''):fp+(fp.endsWith('M')?' return':' annualized XIRR');
  return `<div><i style="background:var(--c2)"></i>${esc(r.b.name)} ${label}<b>${Number.isFinite(rate)?pc(rate):'–'}</b></div>`;
 }
 function refreshFundChart(name,C){

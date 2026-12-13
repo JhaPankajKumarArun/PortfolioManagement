@@ -46,7 +46,7 @@ const replay=fullReplay('A',since2018);
 assert.equal(replay.events[0][0],'2018-09-21');
 assert.ok(Math.abs(replay.bv-10000*23131.67/6763.82)<1e-8);
 
-const periodsStart=src.indexOf('function chartPeriodXirr');
+const periodsStart=src.indexOf('function chartPeriodReturn');
 const periodsEnd=src.indexOf('function bmCompare',periodsStart);
 const selectStart=src.indexOf("document.addEventListener('click',e=>{const el=e.target.closest('[data-s],[data-fp]')");
 const nodes=Object.fromEntries(['#fchw','#fund-chart-return','#fund-hero-return','#tri-summary'].map(id=>[id,{}]));
@@ -64,10 +64,12 @@ runInNewContext(src.slice(src.indexOf('function bmAt'),src.indexOf('function str
 const select=value=>periodContext.click({target:{closest:()=>({dataset:{fp:value}})}});
 select('1M');
 assert.match(nodes['#fund-chart-return'].innerHTML,/Your 1M return/);
-assert.match(nodes['#tri-summary'].innerHTML,/TRI 1M annualized XIRR/);
+assert.match(nodes['#tri-summary'].innerHTML,/TRI 1M return/);
+assert.match(nodes['#fund-chart-return'].innerHTML,/<b>1\.82%<\/b>/);
+assert.match(nodes['#tri-summary'].innerHTML,/<b>9\.52%<\/b>/);
 const first=nodes['#tri-summary'].innerHTML;
 select('3M');
-assert.match(nodes['#fund-hero-return'].innerHTML,/3M annualized XIRR/);
+assert.match(nodes['#fund-hero-return'].innerHTML,/3M return/);
 assert.notEqual(nodes['#tri-summary'].innerHTML.match(/<b>(.*?)<\/b>/)[1],first.match(/<b>(.*?)<\/b>/)[1]);
 select('MAX');
 assert.match(nodes['#fund-chart-return'].innerHTML,/8\.00%/);
