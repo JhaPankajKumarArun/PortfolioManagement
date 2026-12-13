@@ -314,7 +314,9 @@ test('fund performance chart compares growth and switches to holding value on mo
  await expect(page.locator('.overview-hero')).toBeVisible();
  await page.evaluate(({name,start,end})=>{
   S.sc={[name]:'999'};
-  factsheetCatalog['999']={name:'NIFTY 500 TRI',verifiedAsOf:start};
+  factsheetCatalog['999']={name:'NIFTY 500 TRI',verifiedAsOf:start,metrics:{aum:{value:42000,unit:'Cr'}}};
+  S.pc={[name]:{cat:'Equity Scheme - Small Cap Fund',code:'999'}};
+  PR['Equity Scheme - Small Cap Fund']={anchor:end,t:Date.now(),coverageVersion:6,coverage:{999:{n:name}},list:{999:{n:name,r1:10,r3:12,r5:13,s3:11,s5:12,sd:15,md:9,sh:1.12}}};
   officialHistory.set('nifty500',{rows:[[start,200],[end,210]],t:Date.now()});
   NH[name]={d:[[start,100],[end,110]]};
   fundSheet(name);
@@ -325,6 +327,9 @@ test('fund performance chart compares growth and switches to holding value on mo
  await expect(page.locator('#fcr')).toContainText('+5.00%');
  const intelligence=page.getByRole('region',{name:'Fund Intelligence'});
  await expect(intelligence.getByRole('heading',{name:'Risk & Returns'})).toBeVisible();
+ await expect(intelligence.locator('.fund-metric-trailing > div')).toHaveCount(3);
+ await expect(intelligence.getByRole('heading',{name:'3-year risk measures'})).toBeVisible();
+ await expect(intelligence.locator('.fund-metric-boxes').first()).toContainText('42000.00 Cr');
  await expect(intelligence.getByRole('heading',{name:'Peer comparison'})).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'Peer comparison'})).toBeVisible();
 
