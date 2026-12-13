@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {calculateSips} from '../js/engines/sip.mjs';
+import {sipConsistency} from '../js/engines/sip-optimization.mjs';
+const buy=(folio,month)=>({type:'mf',name:'Fund',side:'buy',folio,date:'2025-0'+month+'-05',units:10,price:100});
+const run=tx=>calculateSips(tx,'2025-04-06');
+assert.deepEqual(run([buy('A',1),buy('B',2),buy('A',3)]),[]);
+const both=run(['A','B'].flatMap(folio=>[1,2,3].map(m=>buy(folio,m))));
+assert.equal(both.length,2);
+assert.ok(both.every(x=>x.inferred===3&&x.amt===1000));
+assert.equal(both.reduce((n,x)=>n+x.total,0),6000);
+const tagged=run([buy('A',1),buy('B',2),buy(' A ',3),buy('A',4)].map(t=>({...t,sip:true})));
+assert.equal(tagged.filter(x=>x.active).length,1);
+assert.equal(tagged[0].missed,1);
+assert.equal(sipConsistency(tagged)[0].coverage,75);
+assert.equal(tagged[1].active,false);

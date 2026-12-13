@@ -1,7 +1,7 @@
 export function sipConsistency(rows){
  return rows.map(x=>{
  const months=Object.keys(x.mo).length,span=months+x.missed;
- return {name:x.name,months,span,coverage:span?100*months/span:null,missed:x.missed,inferred:x.inferred,active:x.active,monthly:x.amt};
+ return {name:x.name,folio:x.folio,months,span,coverage:span?100*months/span:null,missed:x.missed,inferred:x.inferred,active:x.active,monthly:x.amt};
  });
 }
 export function sipScenario({monthly,years,rate,step}){

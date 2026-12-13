@@ -293,3 +293,15 @@ test('redemption preview and holding chart use the same ledger as Overview',asyn
  });
  expect(result).toEqual({tax:2080,post:7920,value:20000,gap:true,invalid:false});
 });
+
+test('SIP totals and active status stay independent across folios',async({page})=>{
+ const date=days=>new Date(Date.now()-days*86400000).toISOString().slice(0,10);
+ const buy={name:'QA Fund',type:'mf',side:'buy',sip:true,units:10,price:100};
+ const tx=[{...buy,folio:'001234',date:date(80)},{...buy,folio:'005678',date:date(5)}];
+ await seed(page,base,{tx,px:{},goals:[]});await page.goto(base);
+ await nav(page,'sips','SIP intelligence','planning');
+ await expect(page.locator('#app .sipc')).toHaveCount(2);
+ await expect(page.locator('.sipc').filter({hasText:'5678'})).toContainText('Active');
+ await expect(page.locator('.sipc').filter({hasText:'1234'})).toContainText('Stopped');
+ await expect(page.locator('#app .hero h1')).toHaveText('₹1,000');
+});
