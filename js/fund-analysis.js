@@ -1,6 +1,7 @@
 let fp='MAX',FCH=null;
 const PERS=['1M','3M','6M','1Y','3Y','MAX'];
-function fundPts(n,per,dates=null){const C=calc(),ser=pxSeries(C),tx=S.tx.filter(t=>t.name===n),td=per==='MAX'?today():C.open.find(h=>h.name===n)?.valuation?.date||today(),first=tx.reduce((d,t)=>t.date<d?t.date:d,td),months={'1M':1,'3M':3,'6M':6,'1Y':12,'3Y':36}[per];let s=months?addMD(td,-months):first;if(s<first)s=first;const N=40,x0=dnum(s),x1=dnum(td),pts=[];
+function fundPts(n,per,dates=null){const C=calc(),ser=pxSeries(C),tx=S.tx.filter(t=>t.name===n),td=per==='MAX'?today():C.open.find(h=>h.name===n)?.valuation?.date||today(),first=tx.reduce((d,t)=>t.date<d?t.date:d,td),months={'1M':1,'3M':3,'6M':6,'1Y':12,'3Y':36}[per];// The selected interval is measured from today, even when the latest NAV is from an earlier trading day.
+let s=months?addMD(today(),-months):first;if(s<first)s=first;if(s>td)s=td;const N=40,x0=dnum(s),x1=dnum(td),pts=[];
 for(const d of dates||Array.from({length:N+1},(_,i)=>i===N?td:new Date((x0+(x1-x0)*i/N)*864e5).toISOString().slice(0,10))){
  const ledger=fifoLedger(tx,d,(S.corporateActions??[]).filter(a=>a.name===n));
  const h=ledger[0],price=pxAt(ser,n,d);

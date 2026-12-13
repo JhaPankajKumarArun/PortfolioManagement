@@ -74,3 +74,17 @@ assert.equal(prices.QA[0][1],100);
 assert.equal(historical.snapAt(end,prices).val,null);
 assert.equal(historical.snapAt(end,prices).invalid,true);
 assert.equal(historical.snapAt(buy.date,prices).val,10000);
+
+// Sunday 13 December selects 13 November as the opening date.
+// The end still uses the last published NAV on Friday 11 December.
+S.tx=[buy];S.px={QA:104.21};S.pxd={QA:'2026-12-11'};S.corporateActions=[];
+const asOf='2026-12-13';
+const weekendPoints=runInNewContext(section('planning','function pxSeries','function snapAt')+
+ section('fund-analysis','function fundPts','const fcRead')+'fundPts',{
+ ...context,today:()=>asOf,calc:()=>calculatePortfolio(S,asOf),
+ addMD:(date,months)=>{assert.equal(date,asOf);assert.equal(months,-1);return '2026-11-13'}
+});
+const monthPoints=weekendPoints('QA','1M');
+assert.equal(monthPoints[0].d,'2026-11-13');
+assert.equal(monthPoints.at(-1).d,'2026-12-11');
+assert.equal(weekendPoints('QA','MAX').at(-1).d,asOf);
