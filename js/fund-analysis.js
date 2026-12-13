@@ -337,9 +337,12 @@ let previous={};
  try{previous=JSON.parse(localStorage.getItem('portfolio-peers-v3'))??{}}catch{}
  const cached=[PR[cat],previous[cat]].filter(entry=>entry?.anchor===anchor);
  const coverage={};peerLoad={name,owner,cat,code:String(me.schemeCode),anchor,coverage,expected:peers.length};
-const worker=async()=>{while(q.length){const p=q.shift(),v={n:p.schemeName,h:p.fundHouse||'',periods:{},reasons:{}};try{const rows=await loadPeerNav(p.schemeCode,start,anchor);v.first=rows[0]?.[0];v.last=rows.at(-1)?.[0];v.nav=rows.at(-1)?.[1];for(const m of [1,3,6,12,36,60]){const st=addMD(anchor,-m);v.periods[m]=peerPeriodReturn(rows,st,anchor);(v.sipPeriods||={})[m]=sipReplay(rows,anchor,m);if(v.periods[m]==null)v.reasons[m]=!rows.length?'NAV history unavailable':v.first>st?'Insufficient history':!rows.some(x=>x[0]<=anchor&&Date.parse(anchor)-Date.parse(x[0])<=3*86400000)?'Recent end-date NAV unavailable':'Starting NAV unavailable or invalid'}const o=pStats(rows);if(o)res[p.schemeCode]=Object.assign(o,{n:v.n,h:v.h,periods:v.periods})}catch(e){
+const worker=async()=>{while(q.length){const p=q.shift(),v={n:p.schemeName,h:p.fundHouse||'',periods:{},reasons:{}};try{const rows=await loadPeerNav(p.schemeCode,start,anchor);v.first=rows[0]?.[0];v.last=rows.at(-1)?.[0];v.nav=rows.at(-1)?.[1];for(const m of [1,3,6,12,36,60]){const st=addMD(anchor,-m);v.periods[m]=peerPeriodReturn(rows,st,anchor);(v.sipPeriods||={})[m]=sipReplay(rows,anchor,m);if(v.periods[m]==null)v.reasons[m]=!rows.length?'NAV history unavailable':v.first>st?'Insufficient history':!rows.some(x=>x[0]<=anchor&&Date.parse(anchor)-Date.parse(x[0])<=3*86400000)?'Recent end-date NAV unavailable':'Starting NAV unavailable or invalid'}const o=pStats(rows);if(o){v.r3=o.r3;v.sh=o.sh;res[p.schemeCode]=Object.assign(o,{n:v.n,h:v.h,periods:v.periods})}}catch(e){
  const fallback=cached.map(entry=>entry.coverage?.[p.schemeCode]).find(row=>row&&!row.error&&Object.values(row.periods??{}).some(Number.isFinite));
- if(fallback)Object.assign(v,fallback,{cached:true});
+ if(fallback){
+ const stats=cached.find(entry=>entry.coverage?.[p.schemeCode]===fallback)?.list?.[p.schemeCode];
+ Object.assign(v,{r3:stats?.r3,sh:stats?.sh},fallback,{cached:true});
+ }
  else v.error='NAV retrieval failed';
  }coverage[p.schemeCode]=v;done++;PRPROG='Loaded '+done+' of '+peers.length+' funds…';updatePeersUi()}};
 await Promise.all([1,2,3,4,5].map(worker));
@@ -404,7 +407,25 @@ function updateFundPeriodComparison(){
 }
 document.addEventListener('click',e=>{const el=e.target.closest('[data-fund-compare-months]');if(!el)return;const m=Number(el.dataset.fundCompareMonths);if([1,3,6,12,36,60].includes(m)){fundCompareMonths=m;updateFundPeriodComparison()}});
 
-function periodPeerData(n,end,m,r,rb,proxyName,benchmarkDates){const loading=typeof peerLoad!=='undefined'&&peerLoad?.name===n&&peerLoad.owner===S&&peerLoad.anchor===end;const p=loading?peerLoad:S.pc?.[n],cache=loading?peerLoad:p&&PR[p.cat],valid=cache?.anchor===end&&!!end,rows=valid?Object.entries(cache.coverage||cache.list).filter(([code,v])=>code!==String(p.code)&&Number.isFinite(v.periods?.[m])).map(([code,v])=>({code,name:v.n,v:v.periods[m],ter:verifiedPeerTer(code,n)})):[];if(Number.isFinite(r))rows.push({code:'self',name:cache?.coverage?.[p?.code]?.n||n,v:r,ter:verifiedPeerTer(p?.code,n)});const avg=valid&&!loading&&rows.length>=2?rows.reduce((a,x)=>a+x.v,0)/rows.length:null,rank=Number.isFinite(r)&&valid&&!loading&&rows.length>1?1+rows.filter(x=>x.code!=='self'&&x.v>r).length:null,count=rows.length;if(Number.isFinite(rb))rows.push({code:'benchmark',name:proxyName||officialBenchmark(n)?.name||'Official benchmark',v:rb,ter:null,dates:benchmarkDates});rows.sort((a,b)=>(b.v??-Infinity)-(a.v??-Infinity));const failed=valid?Object.values(cache.coverage??{}).filter(row=>row.error).length:0;return {rows,avg,rank,count,valid,loading,failed,category:p?.cat,expected:cache?.expected,anchor:end,coverageReady:!!cache?.coverage}}
+function periodPeerData(n,end,m,r,rb,proxyName,benchmarkDates){
+ const loading=typeof peerLoad!=='undefined'&&peerLoad?.name===n&&peerLoad.owner===S&&peerLoad.anchor===end;
+ const p=loading?peerLoad:S.pc?.[n],cache=loading?peerLoad:p&&PR[p.cat],valid=cache?.anchor===end&&!!end;
+ const entries=valid?(cache.coverage||cache.list||{}):{};
+ const peer=(code,entry,value)=>{
+  const stats=valid?cache.list?.[code]:null;
+  return {code,name:entry?.n||stats?.n||n,v:value,house:entry?.h||stats?.h,
+   threeYear:entry?.r3??stats?.r3,sharpe:entry?.sh??stats?.sh,ter:verifiedPeerTer(code,n)};
+ };
+ const rows=Object.entries(entries).filter(([code,v])=>code!==String(p.code)&&Number.isFinite(v.periods?.[m]))
+  .map(([code,v])=>peer(code,v,v.periods[m]));
+ if(Number.isFinite(r))rows.push({...peer(p?.code,entries[p?.code],r),code:'self'});
+ const count=rows.length;
+ const avg=valid&&!loading&&count>=2?rows.reduce((sum,row)=>sum+row.v,0)/count:null;
+ if(Number.isFinite(rb))rows.push({code:'benchmark',name:proxyName||officialBenchmark(n)?.name||'Official benchmark',v:rb,dates:benchmarkDates});
+ rows.sort((a,b)=>b.v-a.v);
+ const failed=valid?Object.values(cache.coverage??{}).filter(row=>row.error).length:0;
+ return {rows,avg,count,valid,loading,failed,category:p?.cat,coverageReady:!!cache?.coverage};
+}
 function periodPeerTable(n,p,rate,m){
  const funds=p.rows.filter(row=>row.code!=='benchmark');
  const visible=p.rows.filter((row)=>fundPeersExpanded||row.code==='self'||row.code==='benchmark'||funds.indexOf(row)<5);
@@ -421,33 +442,32 @@ function periodPeerTable(n,p,rate,m){
    <button type="button" class="btn ghost" data-a="peersgo" style="width:44px;min-width:44px;padding:0" aria-label="Refresh peer comparison" ${PRBUSY?'disabled':''}>↻</button>
   </div>
   ${PRBUSY?`<p class="mut" role="status">${esc(PRPROG)}</p>`:p.failed?`<p class="mut" role="status">Could not load ${p.failed} fund histories. Refresh to retry.</p>`:''}
-  ${held?`<div class="pr me peer-held-card">
-   <div><small>Your fund</small><b>${esc(held.name.replace(/\s*\(formerly known as .*/i,'').trim()||held.name)}</b>
-   ${held.ter?`<small>AMFI expense ratio ${expense(held)}</small>`:''}
-   ${difference===null?'':`<small>vs benchmark · ${pc(difference).replace('%','')} percentage points</small>`}</div>
-   <div class="peer-held-return"><small>${period} ${m>=12?'CAGR':'return'}</small><strong>${pc(rate(held.v))}</strong></div>
-  </div>`:''}
+  ${difference===null?'':`<p class="mut">Your fund vs benchmark · ${pc(difference).replace('%','')} percentage points</p>`}
   ${benchmark?'':'<p class="mut">Benchmark return unavailable for this period.</p>'}
-  <table class="peer-comparison-table" aria-label="${period} peer comparison" style="width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px">
-   <colgroup><col><col style="width:62px"><col style="width:62px"></colgroup>
-   <thead><tr><th scope="col" style="text-align:left">Fund</th><th scope="col" style="text-align:right">Expense</th><th scope="col" style="text-align:right">${m>=12?'CAGR':'Return'}</th></tr></thead>
-   <tbody>${visible.map(row=>{
-    const isBenchmark=row.code==='benchmark',isHeld=row.code==='self',value=rate(row.v);
+  <ul class="peer-fund-list" aria-label="${period} peer comparison">
+   ${visible.map(row=>{
+    const isBenchmark=row.code==='benchmark',isHeld=row.code==='self';
     const name=isBenchmark?row.name:row.name.replace(/\s*\(formerly known as .*/i,'')
      .replace(/\s*[-–]?\s*\b(?:direct(?: plan)?\s*[-–]?\s*(?:growth(?: option)?|growth plan)|growth(?: option)?\s*[-–]?\s*direct(?: plan)?)$/i,'').trim()||row.name;
-    const fullLabel=row.name+(isHeld?' (your fund)':isBenchmark?' (benchmark)':'');
-    const background=isHeld?'color-mix(in srgb,var(--acc) 13%,transparent)':isBenchmark?'color-mix(in srgb,#d5ab49 24%,transparent)':'transparent';
-    return `<tr style="background:${background};border-top:1px solid var(--line)">
-     <th scope="row" aria-label="${esc(fullLabel)}" title="${esc(fullLabel)}" style="padding:7px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:${isHeld||isBenchmark?'700':'500'}">${esc(name)}</th>
-     <td style="text-align:right;white-space:nowrap">${expense(row)}</td>
-     <td style="text-align:right;white-space:nowrap">${Number.isFinite(value)?pc(value):'N/A'}</td>
-    </tr>`;
-   }).join('')}</tbody>
-  </table>
+    const metrics=[
+     row.house,
+     Number.isFinite(row.threeYear)?'3Y return '+pc(row.threeYear):null,
+     Number.isFinite(row.sharpe)?'Sharpe '+row.sharpe.toFixed(2):null,
+     row.ter?'AMFI TER '+expense(row):null
+    ].filter(Boolean).join(' · ');
+    return `<li class="pr peer-fund-card${isHeld?' me':isBenchmark?' peer-benchmark-card':''}">
+     <div>${isHeld?'<small>Your fund</small>':isBenchmark?'<small>Benchmark</small>':''}
+      <b title="${esc(row.name)}">${esc(name)}</b>
+      ${metrics?`<small>${esc(metrics)}</small>`:''}
+     </div>
+     <div class="peer-fund-return"><small>${period} ${m>=12?'CAGR':'return'}</small><strong>${pc(rate(row.v))}</strong></div>
+    </li>`;
+   }).join('')}
+  </ul>
   ${benchmark?.dates?.every(Boolean)?`<p class="mut" style="font-size:11px">Benchmark dates · ${esc(fd(benchmark.dates[0]))} – ${esc(fd(benchmark.dates[1]))}</p>`:''}
   ${funds.length>5?`<button type="button" class="btn ghost" data-fund-peer-toggle aria-expanded="${fundPeersExpanded}">${fundPeersExpanded?'Show fewer funds':'Show all '+p.count+' funds'}</button>`:''}
   ${p.coverageReady||PRBUSY?'':'<p class="mut">Refresh the comparison to load the category list.</p>'}
-  <p class="mut" style="font-size:11px">Direct Growth peers from the same category. Only funds with a comparable return for the selected period are shown. The benchmark row uses today’s benchmark assignment and comparable historical prices. ${dates.length?'AMFI expense ratios dated '+esc(dates[0])+(dates.at(-1)!==dates[0]?' – '+esc(dates.at(-1)):'')+'.':esc(terMessage||'Official expense ratios unavailable.')}</p>
+  <p class="mut" style="font-size:11px">Direct Growth peers from the same category. Only funds with a comparable return for the selected period are shown. The benchmark uses today’s benchmark assignment and comparable historical prices. ${dates.length?'AMFI expense ratios dated '+esc(dates[0])+(dates.at(-1)!==dates[0]?' – '+esc(dates.at(-1)):'')+'.':esc(terMessage||'Official expense ratios unavailable.')}</p>
  </div>`;
 }
 document.addEventListener('click',e=>{if(e.target.closest('[data-fund-peer-toggle]')){fundPeersExpanded=!fundPeersExpanded;updateFundPeriodComparison()}});

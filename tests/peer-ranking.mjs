@@ -6,18 +6,21 @@ const source=readFileSync(new URL('../js/fund-analysis.js',import.meta.url),'utf
 const start=source.indexOf('function periodPeerData');
 const end=source.indexOf('document.addEventListener',start);
 const anchor='2025-01-31',cat='Equity Scheme - Small Cap Fund';
-const coverage={A:{n:'First Fund',periods:{60:.24}},B:{n:'Held Fund'},C:{n:'Third Fund',periods:{60:.10}},D:{n:'New Fund',reasons:{60:'Insufficient history'}}};
-const context={S:{pc:{Held:{cat,code:'B'}}},PR:{[cat]:{anchor,coverage,expected:4}},verifiedPeerTer:()=>null,
+const coverage={A:{n:'First Fund',h:'First Mutual Fund',periods:{60:.24}},B:{n:'Held Fund'},C:{n:'Third Fund',periods:{60:.10}},D:{n:'New Fund',reasons:{60:'Insufficient history'}}};
+const context={S:{pc:{Held:{cat,code:'B'}}},PR:{[cat]:{anchor,coverage,expected:4,list:{A:{r3:18.25,sh:.72}}}},verifiedPeerTer:()=>null,
  officialBenchmark:()=>({name:'Small Cap TRI'}),fundPeersExpanded:true,catShort:s=>s.replace('Equity Scheme - ',''),
  esc:s=>s,pc:n=>n.toFixed(2)+'%',PRBUSY:false,terMessage:''};
 const render=runInNewContext(source.slice(start,end)+'\n()=>periodPeerTable("Held",periodPeerData("Held","2025-01-31",60,.20,.15),v=>v===null?null:v*100,60)',context);
 const html=render();
 assert.match(html,/Small Cap Fund/);
 assert.match(html,/3 comparable funds/);
+const getAverage=runInNewContext(source.slice(start,end)+'\n()=>periodPeerData("Held","2025-01-31",60,.20,.15).avg',context);
+assert.ok(Math.abs(getAverage()-.18)<1e-10);
 assert.doesNotMatch(html,/#\d/);
-assert.match(html,/white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
+assert.match(html,/First Mutual Fund · 3Y return 18.25% · Sharpe 0.72/);
+assert.equal((html.match(/class="pr peer-fund-card/g)||[]).length,4);
 assert.match(html,/5.00 percentage points/);
-assert.match(html,/peer-held-card[\s\S]*Your fund[\s\S]*5Y CAGR[\s\S]*20.00%/);
+assert.match(html,/peer-fund-card me[\s\S]*Your fund[\s\S]*5Y CAGR[\s\S]*20.00%/);
 assert.doesNotMatch(html,/Category rankings by metric/);
 assert.ok(html.indexOf('Held Fund')<html.indexOf('Small Cap TRI'));
 assert.ok(html.indexOf('Small Cap TRI')<html.indexOf('Third Fund'));

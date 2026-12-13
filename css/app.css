@@ -103,9 +103,11 @@ svg text{font-size:9.5px;fill:var(--mut)}svg .gr{stroke:var(--line);stroke-width
 .kv.c3{grid-template-columns:repeat(3,1fr);gap:16px 8px}.kv.c3 b{display:block}.kv.c3 small+b+small{margin-top:1px}
 .chips button.sel{background:var(--ink);color:var(--bg)}
 .pr{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:11px 12px;margin-bottom:8px;box-shadow:var(--sh)}.pr.me{box-shadow:inset 0 0 0 2px var(--acc),var(--sh);background:linear-gradient(90deg,rgba(232,176,74,.18),var(--card))}.pr .rk{width:26px;height:26px;border-radius:9px;background:var(--tint);display:grid;place-items:center;font-size:12.5px;font-weight:700;flex:none}.pr>div{flex:1;min-width:0}.pr b{display:block;font-size:14px;line-height:1.25}.pr small{display:block;font-size:12px;color:var(--mut)}.pr strong{font-size:15px;font-variant-numeric:tabular-nums;flex:none}
-.peer-held-card{margin-top:12px}
-.peer-held-card .peer-held-return{flex:0 0 auto;text-align:right}
-.peer-held-card b{overflow-wrap:anywhere}
+.peer-fund-list{list-style:none;padding:0;margin:10px 0}
+.peer-fund-card b,.peer-fund-card small{overflow-wrap:anywhere}
+.peer-fund-card .peer-fund-return{flex:0 0 auto;text-align:right}
+.peer-benchmark-card{background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+
 
 
 .pg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.pt{display:block;text-align:left;background:var(--tint);border:0;border-radius:14px;padding:10px;color:var(--ink);font:inherit;min-width:0}.pt small{display:block;font-size:11.5px;color:var(--mut);font-weight:700}.pt b{display:block;font-size:16px;margin-top:2px;font-variant-numeric:tabular-nums}.pt span{display:block;font-size:11.5px;color:var(--mut);margin-top:1px;white-space:nowrap}.pt.on{box-shadow:inset 0 0 0 2px var(--acc);background:linear-gradient(180deg,rgba(232,176,74,.18),var(--tint))}.pt.dis{opacity:.6}
