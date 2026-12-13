@@ -337,19 +337,16 @@ let previous={};
  try{previous=JSON.parse(localStorage.getItem('portfolio-peers-v3'))??{}}catch{}
  const cached=[PR[cat],previous[cat]].filter(entry=>entry?.anchor===anchor);
  const coverage={};peerLoad={name,owner,cat,code:String(me.schemeCode),anchor,coverage,expected:peers.length};
-const worker=async()=>{while(q.length){const p=q.shift(),v={n:p.schemeName,h:p.fundHouse||'',periods:{},reasons:{}};try{const rows=await loadPeerNav(p.schemeCode,start,anchor);v.first=rows[0]?.[0];v.last=rows.at(-1)?.[0];v.nav=rows.at(-1)?.[1];for(const m of [1,3,6,12,36,60]){const st=addMD(anchor,-m);v.periods[m]=peerPeriodReturn(rows,st,anchor);(v.sipPeriods||={})[m]=sipReplay(rows,anchor,m);if(v.periods[m]==null)v.reasons[m]=!rows.length?'NAV history unavailable':v.first>st?'Insufficient history':!rows.some(x=>x[0]<=anchor&&Date.parse(anchor)-Date.parse(x[0])<=3*86400000)?'Recent end-date NAV unavailable':'Starting NAV unavailable or invalid'}const o=pStats(rows);if(o){v.r3=o.r3;v.sh=o.sh;res[p.schemeCode]=Object.assign(o,{n:v.n,h:v.h,periods:v.periods})}}catch(e){
+const worker=async()=>{while(q.length){const p=q.shift(),v={n:p.schemeName,h:p.fundHouse||'',periods:{},sharpes:{},reasons:{}};try{const rows=await loadPeerNav(p.schemeCode,start,anchor);v.first=rows[0]?.[0];v.last=rows.at(-1)?.[0];v.nav=rows.at(-1)?.[1];for(const m of [1,3,6,12,36,60]){const st=addMD(anchor,-m);v.periods[m]=peerPeriodReturn(rows,st,anchor);if(v.periods[m]!=null)v.sharpes[m]=peerPeriodSharpe(rows,st,anchor);(v.sipPeriods||={})[m]=sipReplay(rows,anchor,m);if(v.periods[m]==null)v.reasons[m]=!rows.length?'NAV history unavailable':v.first>st?'Insufficient history':!rows.some(x=>x[0]<=anchor&&Date.parse(anchor)-Date.parse(x[0])<=3*86400000)?'Recent end-date NAV unavailable':'Starting NAV unavailable or invalid'}const o=pStats(rows);if(o)res[p.schemeCode]=Object.assign(o,{n:v.n,h:v.h,periods:v.periods})}catch(e){
  const fallback=cached.map(entry=>entry.coverage?.[p.schemeCode]).find(row=>row&&!row.error&&Object.values(row.periods??{}).some(Number.isFinite));
- if(fallback){
- const stats=cached.find(entry=>entry.coverage?.[p.schemeCode]===fallback)?.list?.[p.schemeCode];
- Object.assign(v,{r3:stats?.r3,sh:stats?.sh},fallback,{cached:true});
- }
+ if(fallback)Object.assign(v,fallback,{cached:true});
  else v.error='NAV retrieval failed';
  }coverage[p.schemeCode]=v;done++;PRPROG='Loaded '+done+' of '+peers.length+' funds…';updatePeersUi()}};
 await Promise.all([1,2,3,4,5].map(worker));
 const idx=new Map();Object.values(res).forEach(o=>{(o.dts||[]).forEach((d,i)=>{const a=idx.get(d)||[0,0];a[0]+=o.rets[i];a[1]++;idx.set(d,a)})});const ref=new Map();idx.forEach((a,d)=>{if(a[1]>=3)ref.set(d,a[0]/a[1])});
 const bmk=null,bref=new Map();if(bmk)for(let i=1;i<bmk.d.length;i++)bref.set(bmk.d[i][0],bmk.d[i][1]/bmk.d[i-1][1]-1);
 const list={};Object.entries(res).forEach(([c,o])=>{const b=betaAlpha(o,ref);if(b){o.be=b.be;o.al=b.al}if(+c===me.schemeCode&&bmk){const bb=betaAlpha(o,bref);if(bb){o.beB=bb.be;o.alB=bb.al}}delete o.rets;delete o.dts;list[c]=o});
-if(S!==owner)throw Error('Portfolio changed; retry peer loading');PR[cat]={t:Date.now(),list,coverage,coverageVersion:6,anchor,expected:peers.length};(S.pc=S.pc||{})[name]={cat,code:String(me.schemeCode)};save();savePR();ensureTer(name)}catch(e){PRMSG=e instanceof TypeError?NETMSG:e.name==='TimeoutError'?'Timed out reaching mfapi.in. Try again.':e.message}
+if(S!==owner)throw Error('Portfolio changed; retry peer loading');PR[cat]={t:Date.now(),list,coverage,coverageVersion:7,anchor,expected:peers.length};(S.pc=S.pc||{})[name]={cat,code:String(me.schemeCode)};save();savePR();ensureTer(name)}catch(e){PRMSG=e instanceof TypeError?NETMSG:e.name==='TimeoutError'?'Timed out reaching mfapi.in. Try again.':e.message}
 peerLoad=null;PRBUSY=false;updatePeersUi();if(cur&&cur!==name&&document.getElementById('fund-period-comparison'))ensureFundPeers(cur)}
 const medOf=(L,k)=>{const v=L.map(x=>x[k]).filter(x=>x!=null).sort((a,b)=>a-b);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null};
 const fm=(v,u)=>v==null?'–':(u==='%'?v.toFixed(2)+'%':v.toFixed(2));
@@ -385,6 +382,15 @@ let fundCompareMonths=60,fundPeersExpanded=true,fundInvestmentMode='lump',fundIn
 function sipReplay(rows,end,m){if(!end||!Array.isArray(rows)||!rows.length)return null;const price=d=>{const x=rows.filter(r=>r[0]<=d).at(-1);return x&&x[1]>0&&Date.parse(d)-Date.parse(x[0])<=7*86400000?x[1]:null};const last=price(end);if(!last)return null;let units=0;for(let i=m;i>0;i--){const p=price(addMD(end,-i));if(!p)return null;units+=1/p}return units*last/m-1}
 
 function peerPeriodReturn(rows,start,end){const a=rows.filter(x=>x[0]<=start).at(-1),z=rows.filter(x=>x[0]<=end).at(-1);if(!a||!z||!(a[1]>0&&z[1]>0)||Date.parse(start)-Date.parse(a[0])>7*86400000||Date.parse(end)-Date.parse(z[0])>3*86400000||z[0]<=a[0])return null;return z[1]/a[1]-1}
+function peerPeriodSharpe(rows,start,end){
+ const first=rows.findLastIndex(row=>row[0]<=start),last=rows.findLastIndex(row=>row[0]<=end);
+ if(first<0||last-first<2)return null;
+ const returns=rows.slice(first+1,last+1).map((row,i)=>row[1]/rows[first+i][1]-1);
+ if(!returns.every(Number.isFinite))return null;
+ const average=mean(returns);
+ const variance=returns.reduce((sum,value)=>sum+(value-average)**2,0)/(returns.length-1);
+ return variance>0?(average*252-RF)/Math.sqrt(variance*252):null;
+}
 function periodReturn(rows,start,end){if(!Array.isArray(rows)||rows.length<2||rows[0][0]>start||rows.at(-1)[0]<end)return null;const a=rows.filter(r=>r[0]<=start).at(-1),b=rows.find(r=>r[0]===end);if(!a||!b||!(a[1]>0&&b[1]>0)||Date.parse(start)-Date.parse(a[0])>7*86400000)return null;return b[1]/a[1]-1}
 // Use the same endpoint tolerance as peer NAVs for weekends and market holidays.
 function historicalBenchmarkReturn(rows,start,end){
@@ -414,7 +420,7 @@ function periodPeerData(n,end,m,r,rb,proxyName,benchmarkDates){
  const peer=(code,entry,value)=>{
   const stats=valid?cache.list?.[code]:null;
   return {code,name:entry?.n||stats?.n||n,v:value,house:entry?.h||stats?.h,
-   threeYear:entry?.r3??stats?.r3,sharpe:entry?.sh??stats?.sh,ter:verifiedPeerTer(code,n)};
+   sharpe:entry?.sharpes?.[m],ter:verifiedPeerTer(code,n)};
  };
  const rows=Object.entries(entries).filter(([code,v])=>code!==String(p.code)&&Number.isFinite(v.periods?.[m]))
   .map(([code,v])=>peer(code,v,v.periods[m]));
@@ -451,7 +457,6 @@ function periodPeerTable(n,p,rate,m){
      .replace(/\s*[-–]?\s*\b(?:direct(?: plan)?\s*[-–]?\s*(?:growth(?: option)?|growth plan)|growth(?: option)?\s*[-–]?\s*direct(?: plan)?)$/i,'').trim()||row.name;
     const metrics=[
      row.house,
-     Number.isFinite(row.threeYear)?'3Y return '+pc(row.threeYear):null,
      Number.isFinite(row.sharpe)?'Sharpe '+row.sharpe.toFixed(2):null,
      row.ter?'AMFI TER '+expense(row):null
     ].filter(Boolean).join(' · ');
@@ -467,13 +472,13 @@ function periodPeerTable(n,p,rate,m){
   ${benchmark?.dates?.every(Boolean)?`<p class="mut" style="font-size:11px">Benchmark dates · ${esc(fd(benchmark.dates[0]))} – ${esc(fd(benchmark.dates[1]))}</p>`:''}
   ${funds.length>5?`<button type="button" class="btn ghost" data-fund-peer-toggle aria-expanded="${fundPeersExpanded}">${fundPeersExpanded?'Show fewer funds':'Show all '+p.count+' funds'}</button>`:''}
   ${p.coverageReady||PRBUSY?'':'<p class="mut">Refresh the comparison to load the category list.</p>'}
-  <p class="mut" style="font-size:11px">Direct Growth peers from the same category. Only funds with a comparable return for the selected period are shown. The benchmark uses today’s benchmark assignment and comparable historical prices. ${dates.length?'AMFI expense ratios dated '+esc(dates[0])+(dates.at(-1)!==dates[0]?' – '+esc(dates.at(-1)):'')+'.':esc(terMessage||'Official expense ratios unavailable.')}</p>
+  <p class="mut" style="font-size:11px">Direct Growth peers from the same category. Only funds with a comparable return for the selected period are shown. Sharpe uses the selected period and a 6.5% annual risk-free rate. The benchmark uses today’s benchmark assignment and comparable historical prices. ${dates.length?'AMFI expense ratios dated '+esc(dates[0])+(dates.at(-1)!==dates[0]?' – '+esc(dates.at(-1)):'')+'.':esc(terMessage||'Official expense ratios unavailable.')}</p>
  </div>`;
 }
 document.addEventListener('click',e=>{if(e.target.closest('[data-fund-peer-toggle]')){fundPeersExpanded=!fundPeersExpanded;updateFundPeriodComparison()}});
 
 const peerAutoAttempts=new Map();
-function ensureFundPeers(n){if(PRBUSY||!document.getElementById('fund-period-comparison'))return;const code=S.sc?.[n],isin=S.isin?.[n],end=NH[n]?.d?.at(-1)?.[0];if(!end||(!code&&!isin))return;const p=S.pc?.[n],cache=p&&PR[p.cat];if(cache?.anchor===end&&cache.coverageVersion===6&&cache.coverage?.[p.code]&&!Object.values(cache.coverage).some(row=>row.error)&&Date.now()-cache.t<864e5){ensureTer(n);return;}const key=JSON.stringify([code,isin,end]);if(Date.now()-(peerAutoAttempts.get(key)||0)<600000)return;peerAutoAttempts.set(key,Date.now());peersLoad(n).catch(()=>{})}
+function ensureFundPeers(n){if(PRBUSY||!document.getElementById('fund-period-comparison'))return;const code=S.sc?.[n],isin=S.isin?.[n],end=NH[n]?.d?.at(-1)?.[0];if(!end||(!code&&!isin))return;const p=S.pc?.[n],cache=p&&PR[p.cat];if(cache?.anchor===end&&cache.coverageVersion===7&&cache.coverage?.[p.code]&&!Object.values(cache.coverage).some(row=>row.error)&&Date.now()-cache.t<864e5){ensureTer(n);return;}const key=JSON.stringify([code,isin,end]);if(Date.now()-(peerAutoAttempts.get(key)||0)<600000)return;peerAutoAttempts.set(key,Date.now());peersLoad(n).catch(()=>{})}
 
 
 function terNorm(s){return String(s||'').normalize('NFKC').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
