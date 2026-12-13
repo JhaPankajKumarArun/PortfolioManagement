@@ -41,13 +41,71 @@ function chartBenchmarkValue(name,C){const r=chartBenchmarkReplay(name,C);if(!r)
 function chartBenchmarkSummary(name,C){const r=chartBenchmarkReplay(name,C);if(!r)return C.open.some(h=>h.name===name&&h.type==='mf')?`<small class='mut' style='font-size:11px'>Benchmark unavailable</small>`:'';const bx=xirr(r.events.concat([[r.end,r.bv]]));return `<div><i style='background:var(--c2)'></i>${esc(r.b.name)} XIRR${r.start!==C.open.find(h=>h.name===name)?.flows?.[0]?.[0]?' (partial)':''}<b style='white-space:nowrap;text-align:right'>${Number.isFinite(bx)?pc(bx):'–'}</b></div>`}
 function bmCompare(name,C){const r=strictBenchmarkReplay(name,C);if(!r)return null;const {b,h,end,events,bv}=r,fx=xirr(events.concat([[end,h.value]])),bx=xirr(events.concat([[end,bv]]));return Number.isFinite(fx)&&Number.isFinite(bx)?{fx,bx,fv:h.value,bv,diff:fx-bx,since:events[0][0],name:b.name}:null}
 function bmCard(n,BC){return factsheetIntelligence(n,BC)}
-function factsheetIntelligence(n,BC){const d=factsheetCatalog[String(S.sc?.[n]||'')],isin=S.isin?.[n];if(!calc().open.some(h=>h.name===n&&h.type==='mf'))return '';if(!d||(isin&&!d.isins?.includes(isin)))return '<h2>Fund intelligence</h2><div class="card pad"><p class="mut">No validated DataHub factsheet available for this scheme yet.</p></div>';const labels={directTER:'Direct total expense ratio',regularTER:'Regular total expense ratio',directBER:'Direct base expense ratio',regularBER:'Regular base expense ratio',aum:'AUM',averageAum:'Average AUM',equityTurnoverMultiple:'Equity turnover',grossTurnoverMultiple:'Gross exposure turnover',beta:'Beta',sharpe:'Sharpe ratio',sortino:'Sortino ratio',stddev:'Standard deviation',equityTurnover:'Equity turnover',totalTurnover:'Total turnover',riskFreeRate:'Risk-free rate',ytm:'Yield to maturity',modifiedDuration:'Modified duration',macaulayDuration:'Macaulay duration',largeCap:'Large cap',midCap:'Mid cap',smallCap:'Small cap'};const b=officialBenchmark(n);const benchmark=b?'<div class="kv"><div><small>Official benchmark</small><b>'+esc(b.name)+'</b></div>'+(BC?'<div><small>Benchmark XIRR</small><b>'+pc(BC.bx)+'</b></div><div><small>Benchmark value</small><b>'+cr(BC.bv)+'</b></div>':'<div><small>Benchmark value</small><b>Unavailable</b></div>')+'</div>':'';const rows=Object.entries(d.metrics||{}).filter(([k,v])=>Number.isFinite(v?.value));return '<h2>Fund intelligence</h2><div class="card pad">'+benchmark+(rows.length?'<div class="kv">'+rows.map(([k,v])=>'<div><small>'+esc(labels[k]||k.replace(/([a-z])([A-Z])/g,'$1 $2'))+'</small><b>'+v.value.toFixed(2)+' '+esc(v.unit||'')+'</b></div>').join('')+'</div>':'<p class="mut">No validated quantitative metrics available.</p>')+'<div class="mut" style="font-size:11px;line-height:1.4;margin-top:10px"><div>AMC factsheet · '+esc(d.verifiedAsOf)+' · MutualFundDataHub</div>'+(d.verifiedAsOf<new Date(Date.now()-62*864e5).toISOString().slice(0,10)?'<div>Older reporting period; latest factsheet not yet available.</div>':'')+(typeof d.metrics?.schemeType==='string'?'<div>'+esc(d.metrics.schemeType)+'</div>':'')+(Array.isArray(d.metrics?.fundManagers)?'<div>Fund managers: '+esc(d.metrics.fundManagers.filter(x=>typeof x==='string').join(', '))+'</div>':'')+(typeof d.metrics?.inceptionDate==='string'?'<div>Scheme inception: '+esc(d.metrics.inceptionDate)+'</div>':'')+'</div>'+'<div class="mut" style="font-size:11px">'+Object.keys(d.history||{}).length+' monthly snapshots retained.</div></div>'}
+function factsheetIntelligence(n,BC){const d=factsheetCatalog[String(S.sc?.[n]||'')],isin=S.isin?.[n];if(!calc().open.some(h=>h.name===n&&h.type==='mf'))return '';if(!d||(isin&&!d.isins?.includes(isin)))return '<h2>Fund intelligence</h2><div class="card pad"><p class="mut">No validated DataHub factsheet available for this scheme yet.</p></div>';const expenses=expenseCard(d.expenseHistory);if(!d.verifiedAsOf)return '<h2>Fund intelligence</h2><div class="card pad">'+expenses+'<p class="mut">AMC factsheet unavailable for this scheme.</p></div>';const labels={directTER:'Direct total expense ratio',regularTER:'Regular total expense ratio',directBER:'Direct base expense ratio',regularBER:'Regular base expense ratio',aum:'AUM',averageAum:'Average AUM',equityTurnoverMultiple:'Equity turnover',grossTurnoverMultiple:'Gross exposure turnover',beta:'Beta',sharpe:'Sharpe ratio',sortino:'Sortino ratio',stddev:'Standard deviation',equityTurnover:'Equity turnover',totalTurnover:'Total turnover',riskFreeRate:'Risk-free rate',ytm:'Yield to maturity',modifiedDuration:'Modified duration',macaulayDuration:'Macaulay duration',largeCap:'Large cap',midCap:'Mid cap',smallCap:'Small cap'};const b=officialBenchmark(n);const benchmark=b?'<div class="kv"><div><small>Official benchmark</small><b>'+esc(b.name)+'</b></div>'+(BC?'<div><small>Benchmark XIRR</small><b>'+pc(BC.bx)+'</b></div><div><small>Benchmark value</small><b>'+cr(BC.bv)+'</b></div>':'<div><small>Benchmark value</small><b>Unavailable</b></div>')+'</div>':'';const rows=Object.entries(d.metrics||{}).filter(([k,v])=>Number.isFinite(v?.value));return '<h2>Fund intelligence</h2><div class="card pad">'+expenses+(expenses?'<h3>AMC factsheet · '+esc(d.verifiedAsOf)+'</h3>':'')+benchmark+(rows.length?'<div class="kv">'+rows.map(([k,v])=>'<div><small>'+esc(labels[k]||k.replace(/([a-z])([A-Z])/g,'$1 $2'))+'</small><b>'+v.value.toFixed(2)+' '+esc(v.unit||'')+'</b></div>').join('')+'</div>':'<p class="mut">No validated quantitative metrics available.</p>')+'<div class="mut" style="font-size:11px;line-height:1.4;margin-top:10px"><div>AMC factsheet · '+esc(d.verifiedAsOf)+' · MutualFundDataHub</div>'+(d.verifiedAsOf<new Date(Date.now()-62*864e5).toISOString().slice(0,10)?'<div>Older reporting period; latest factsheet not yet available.</div>':'')+(typeof d.metrics?.schemeType==='string'?'<div>'+esc(d.metrics.schemeType)+'</div>':'')+(Array.isArray(d.metrics?.fundManagers)?'<div>Fund managers: '+esc(d.metrics.fundManagers.map(x=>typeof x==='string'?x:x?.name).filter(Boolean).join(', '))+'</div>':'')+(typeof d.metrics?.inceptionDate==='string'?'<div>Scheme inception: '+esc(d.metrics.inceptionDate)+'</div>':'')+'</div>'+'<div class="mut" style="font-size:11px">'+Object.keys(d.history||{}).length+' monthly snapshots retained.</div></div>'}
 function refreshBm(){updateFundPeriodComparison();if(tab==='insights'&&!$('#fchw'))render();const w=$('#bmw');if(cur&&$('#fchw')){const C=calc();if(w)w.innerHTML=bmCard(cur,bmCompare(cur,C));const f=$('#fchw');if(f)f.innerHTML=fundChart(cur);const t=$('#tri-summary');if(t)t.innerHTML=chartBenchmarkSummary(cur,C);const hero=$('#tri-hero');if(hero)hero.innerHTML=chartBenchmarkValue(cur,C)}}
 const officialHistory=new Map(),officialHistoryErrors=new Map();
-let factsheetCatalog={},mappingBusy=false,mappingFetched=0;
+let factsheetCatalog={},mappingBusy=false,mappingCacheLoaded=false;
+const mappingExpiry=new Map();
 const benchmarkIds={'nifty 50 tri':'nifty50','nifty 500 tri':'nifty500','nifty midcap 150 tri':'midcap150','nifty smallcap 250 tri':'smallcap250','nifty liquid index a-i':'liquid-ai'};
 function officialBenchmark(n){const code=String(S.sc?.[n]||''),isin=S.isin?.[n],d=factsheetCatalog[code];if(d&&typeof d.name==='string'&&d.name.trim()&&(!isin||d.isins?.includes(isin)))return {name:d.name,id:benchmarkIds[d.name.toLowerCase()]||null,verifiedAsOf:d.verifiedAsOf,source:d.source,provider:'AMC factsheet'};return null}
-async function ensureBenchmarkMappings(){if(mappingBusy||Date.now()-mappingFetched<3600000)return;mappingBusy=true;try{const c=await pwGet('amc-factsheet-catalog');if(c?.data?.schemes)factsheetCatalog=c.data.schemes;const r=await fetch('https://jhapankajkumararun.github.io/MutualFundDataHub/api/v1/fund-intelligence.json',{cache:'no-cache',credentials:'omit'});if(!r.ok)throw Error('Factsheet catalog unavailable');const j=await r.json();if(j.schema!==1||!j.schemes||typeof j.schemes!=='object')throw Error('Invalid catalog');const schemes={};for(const [code,f] of Object.entries(j.schemes)){const date=f.latestReportingDate,v=f.snapshots?.[date];if(!/^\d+$/.test(code)||!v||!Array.isArray(f.isins))continue;schemes[code]={name:v.benchmark||null,verifiedAsOf:date,source:v.source,metrics:v.metrics||{},isins:f.isins,history:f.snapshots}}if(!Object.keys(schemes).length)throw Error('Empty intelligence catalog');factsheetCatalog=schemes;await pwPut('amc-factsheet-catalog','benchmark',{schema:1,schemes},'Public AMC factsheet catalog');mappingFetched=Date.now()}catch(e){console.warn('DataHub intelligence refresh failed',e)}finally{mappingBusy=false}}
+function expenseCard(history){
+ const date=Object.keys(history||{}).sort().at(-1);
+ if(!date)return '';
+ const labels={directTER:'Direct TER',regularTER:'Regular TER',directBER:'Direct BER',regularBER:'Regular BER'};
+ const rows=Object.entries(history[date]?.metrics||{}).filter(([key,v])=>Object.hasOwn(labels,key)&&v?.unit==='%'&&Number.isFinite(v.value)&&v.value>=0&&v.value<=10);
+ if(!rows.length)return '';
+ return '<h3>AMFI expenses · '+esc(date)+'</h3><div class="kv">'+rows.map(([key,v])=>'<div><small>'+labels[key]+'</small><b>'+v.value.toFixed(2)+'%</b></div>').join('')+'</div>';
+}
+async function ensureBenchmarkMappings(){
+ if(mappingBusy)return;
+ const codes=[...new Set(calc().open.filter(h=>h.type==='mf').map(h=>String(S.sc?.[h.name]||'')).filter(code=>/^\d+$/.test(code)))];
+ const pending=codes.filter(code=>Date.now()>=(mappingExpiry.get(code)||0));
+ if(!pending.length)return;
+ mappingBusy=true;
+ try{
+  if(!mappingCacheLoaded){
+   const cached=await pwGet('amc-factsheet-catalog');
+   if(cached?.data?.schemes)factsheetCatalog=cached.data.schemes;
+   mappingCacheLoaded=true;
+  }
+  let changed=false;
+  async function loadFund(code){
+   const controller=new AbortController();
+   const timer=setTimeout(()=>controller.abort(),15000);
+   try{
+    const response=await fetch('https://jhapankajkumararun.github.io/MutualFundDataHub/api/v1/funds/'+code+'.json',
+     {cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+    if(!response.ok)throw Error('Factsheet unavailable '+response.status);
+    const fund=await response.json(),date=fund.latestReportingDate,latest=fund.snapshots?.[date];
+    const expenseHistory=fund.expenseHistory;
+    const hasExpenses=Object.keys(expenseHistory||{}).some(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&expenseHistory[d]?.metrics);
+    const validFactsheet=/^\d{4}-\d{2}-\d{2}$/.test(date)&&latest?.metrics&&typeof latest.metrics==='object';
+    if(fund.schema!==1||fund.amfiCode!==code||!Array.isArray(fund.isins)||(!validFactsheet&&!(date===null&&hasExpenses)))throw Error('Invalid fund factsheet');
+    const old=factsheetCatalog[code];
+    const sameFund=old&&old.isins?.some(id=>fund.isins.includes(id));
+    const entry=sameFund?old:{};
+    if(validFactsheet&&(!entry.verifiedAsOf||date>=entry.verifiedAsOf)){
+     Object.assign(entry,{name:latest.benchmark||null,verifiedAsOf:date,source:latest.source,metrics:latest.metrics,history:fund.snapshots});
+    }
+    if(hasExpenses)entry.expenseHistory={...entry.expenseHistory,...expenseHistory};
+    entry.isins=fund.isins;
+    factsheetCatalog[code]=entry;
+    changed=true;
+    mappingExpiry.set(code,Date.now()+3600000);
+   }catch(error){
+    mappingExpiry.set(code,Date.now()+300000);
+    console.warn('DataHub fund refresh failed',error);
+   }finally{clearTimeout(timer)}
+  }
+  for(let i=0;i<pending.length;i+=4)await Promise.all(pending.slice(i,i+4).map(loadFund));
+  if(changed){
+   const schemes=Object.fromEntries(codes.filter(code=>factsheetCatalog[code]).map(code=>[code,factsheetCatalog[code]]));
+   await pwPut('amc-factsheet-catalog','benchmark',{schema:1,schemes},'Public AMC factsheets');
+  }
+ }catch(error){console.warn('DataHub cache unavailable',error)}
+ finally{mappingBusy=false}
+}
+
 
 function parseLocalTriCSV(text,id,asOf){
 const names={nifty500:'NIFTY500',nifty50:'NIFTY50',midcap150:'NIFTYMIDCAP150',smallcap250:'NIFTYSMALLCAP250'};
