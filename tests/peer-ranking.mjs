@@ -13,7 +13,9 @@ const context={S:{pc:{Held:{cat,code:'B'}}},PR:{[cat]:{anchor,coverage,expected:
 const render=runInNewContext(source.slice(start,end)+'\n()=>periodPeerTable("Held",periodPeerData("Held","2025-01-31",60,.20,.15),v=>v===null?null:v*100,60)',context);
 const html=render();
 assert.match(html,/Small Cap Fund/);
-assert.match(html,/Your fund ranks #2 of 3/);
+assert.match(html,/3 comparable funds/);
+assert.doesNotMatch(html,/#\d/);
+assert.match(html,/white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
 assert.match(html,/5.00 percentage points/);
 assert.ok(html.indexOf('Held Fund')<html.indexOf('Small Cap TRI'));
 assert.ok(html.indexOf('Small Cap TRI')<html.indexOf('Third Fund'));
@@ -39,7 +41,7 @@ context.PRPROG='Loaded 1 of 4 funds…';
 context.peerLoad={name:'Held',owner:context.S,cat,code:'B',anchor,expected:4,coverage:{A:coverage.A}};
 const loading=render();
 assert.match(loading,/First Fund/);
-assert.match(loading,/Ranking pending/);
+assert.match(loading,/Loading comparable funds/);
 assert.doesNotMatch(loading,/Your fund · #|Refresh the comparison/);
 
 const selectStart=source.indexOf('function categoryPeers');
@@ -69,5 +71,5 @@ assert.match(requests[1],/\/120828$/);
 context.peerLoad=null;
 context.PRBUSY=false;
 context.PR={[cat]:{anchor,coverage:{...coverage,E:{n:'Offline Fund',error:'NAV retrieval failed'}}}};
-assert.match(render(),/Your fund ranks #2 of 3 among loaded funds/);
+assert.match(render(),/3 comparable funds/);
 assert.match(render(),/Could not load 1 fund histories/);

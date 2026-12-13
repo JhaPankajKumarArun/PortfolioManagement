@@ -268,7 +268,7 @@ function periodPeerTable(n,p,rate,m){
  return `<h2>Peer comparison</h2><div class="card pad">
   <div style="display:flex;align-items:start;justify-content:space-between;gap:8px">
    <div><b>${esc(p.category?catShort(p.category):'Fund category unavailable')}</b>
-   <p class="mut">${p.loading?'Ranking pending · '+p.count+' comparable so far':p.rank?'Your fund ranks #'+p.rank+' of '+p.count+(p.failed?' among loaded funds':''):p.valid?p.count+' ranked funds':'Comparable peer returns unavailable'} · ${period}</p>
+   <p class="mut">${p.loading?'Loading comparable funds':p.valid?p.count+' comparable funds':'Comparable peer returns unavailable'} · ${period}</p>
    ${difference===null?(benchmark?'':'<p class="mut">Benchmark return unavailable for this period.</p>'):`<p class="mut">Your fund vs benchmark: ${pc(difference).replace('%','')} percentage points</p>`}</div>
    <button type="button" class="btn ghost" data-a="peersgo" style="width:44px;min-width:44px;padding:0" aria-label="Refresh peer comparison" ${PRBUSY?'disabled':''}>↻</button>
   </div>
@@ -278,17 +278,19 @@ function periodPeerTable(n,p,rate,m){
    <thead><tr><th scope="col" style="text-align:left">Fund</th><th scope="col" style="text-align:right">Expense</th><th scope="col" style="text-align:right">${m>=12?'CAGR':'Return'}</th></tr></thead>
    <tbody>${visible.map(row=>{
     const isBenchmark=row.code==='benchmark',isHeld=row.code==='self',value=rate(row.v);
-    const rank=isBenchmark||p.loading||!p.valid||funds.length<2?'':1+funds.filter(peer=>peer.v>row.v).length;
-    const label=isHeld?'Your fund'+(rank?' · #'+rank:''):isBenchmark?'Benchmark':rank?'#'+rank:'';
+    const name=isBenchmark?row.name:row.name.replace(/\s*\(formerly known as .*/i,'')
+     .replace(/\s*[-–]?\s*\b(?:direct(?: plan)?\s*[-–]?\s*(?:growth(?: option)?|growth plan)|growth(?: option)?\s*[-–]?\s*direct(?: plan)?)$/i,'').trim()||row.name;
+    const fullLabel=row.name+(isHeld?' (your fund)':isBenchmark?' (benchmark)':'');
     const background=isHeld?'color-mix(in srgb,var(--acc) 13%,transparent)':isBenchmark?'color-mix(in srgb,#d5ab49 24%,transparent)':'transparent';
     return `<tr style="background:${background};border-top:1px solid var(--line)">
-     <th scope="row" style="padding:10px 4px;text-align:left;overflow-wrap:anywhere">${esc(row.name)}<small class="mut" style="display:block">${label}</small>${row.dates?.every(Boolean)?`<small class="mut" style="display:block">${esc(fd(row.dates[0]))} – ${esc(fd(row.dates[1]))}</small>`:''}</th>
-     <td style="text-align:right">${expense(row)}</td>
-     <td style="text-align:right">${Number.isFinite(value)?pc(value):'N/A'}</td>
+     <th scope="row" aria-label="${esc(fullLabel)}" title="${esc(fullLabel)}" style="padding:7px 4px;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:${isHeld||isBenchmark?'700':'500'}">${esc(name)}</th>
+     <td style="text-align:right;white-space:nowrap">${expense(row)}</td>
+     <td style="text-align:right;white-space:nowrap">${Number.isFinite(value)?pc(value):'N/A'}</td>
     </tr>`;
    }).join('')}</tbody>
   </table>
-  ${funds.length>5?`<button type="button" class="btn ghost" data-fund-peer-toggle aria-expanded="${fundPeersExpanded}">${fundPeersExpanded?'Show fewer ranked funds':'Show all '+p.count+' ranked funds'}</button>`:''}
+  ${benchmark?.dates?.every(Boolean)?`<p class="mut" style="font-size:11px">Benchmark dates · ${esc(fd(benchmark.dates[0]))} – ${esc(fd(benchmark.dates[1]))}</p>`:''}
+  ${funds.length>5?`<button type="button" class="btn ghost" data-fund-peer-toggle aria-expanded="${fundPeersExpanded}">${fundPeersExpanded?'Show fewer funds':'Show all '+p.count+' funds'}</button>`:''}
   ${p.coverageReady||PRBUSY?'':'<p class="mut">Refresh the comparison to load the category list.</p>'}
   <p class="mut" style="font-size:11px">Direct Growth peers from the same category. Only funds with a comparable return for the selected period are shown. The benchmark row uses today’s benchmark assignment and comparable historical prices. ${dates.length?'AMFI expense ratios dated '+esc(dates[0])+(dates.at(-1)!==dates[0]?' – '+esc(dates.at(-1)):'')+'.':esc(terMessage||'Official expense ratios unavailable.')}</p>
  </div>`;

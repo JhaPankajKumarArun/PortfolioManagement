@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v370-peer-recovery';
+const CACHE_NAME = 'my-portfolio-pwa-v371-compact-peer-table';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
