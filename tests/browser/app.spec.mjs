@@ -316,9 +316,9 @@ test('fund performance chart compares growth and switches to holding value on mo
   S.sc={[name]:'999'};
   factsheetCatalog['999']={name:'NIFTY 500 TRI',verifiedAsOf:start,metrics:{aum:{value:42000,unit:'Cr'}}};
   S.pc={[name]:{cat:'Equity Scheme - Small Cap Fund',code:'999'}};
-  PR['Equity Scheme - Small Cap Fund']={anchor:end,t:Date.now(),coverageVersion:6,coverage:{999:{n:name}},list:{999:{n:name,r1:10,r3:12,r5:13,s3:11,s5:12,sd:15,md:9,sh:1.12}}};
+  PR['Equity Scheme - Small Cap Fund']={anchor:end,t:Date.now(),coverageVersion:7,coverage:{999:{n:name,sharpes:{1:.45}},998:{n:'QA Peer Fund',h:'QA Mutual Fund',periods:{1:.08},sharpes:{1:.62}}},list:{999:{n:name,r1:10,r3:12,r5:13,s3:11,s5:12,sd:15,md:9,sh:1.12}}};
   officialHistory.set('nifty500',{rows:[[start,200],[end,210]],t:Date.now()});
-  NH[name]={d:[[start,100],[end,110]]};
+  NH[name]={d:[['2025-12-05',100],[start,100],[end,110]]};
   fundSheet(name);
  },{name,start,end});
  await expect(page.getByRole('button',{name:'Performance',exact:true})).toHaveAttribute('aria-pressed','true');
@@ -334,6 +334,13 @@ test('fund performance chart compares growth and switches to holding value on mo
  await expect(page.getByRole('heading',{name:'Peer comparison'})).toBeVisible();
  await expect(intelligence.getByText('Estimate your annual expenses')).toHaveCount(0);
  await expect(page.getByText('Category rankings by metric')).toHaveCount(0);
+ await page.locator('[data-fund-compare-months="1"]').click();
+ const peerCard=page.locator('.peer-fund-card').filter({hasText:'QA Peer Fund'});
+ await expect(peerCard).toContainText('QA Mutual Fund · Sharpe 0.62');
+ await expect(peerCard).toContainText('1M return');
+ await expect(peerCard).toContainText('+8.00%');
+ await page.locator('[data-fund-compare-months="3"]').click();
+ await expect(peerCard).toHaveCount(0);
  await page.getByRole('button',{name:'Holding value',exact:true}).click();
  await expect(page.getByRole('button',{name:'Holding value',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#fcr')).toContainText('Invested');
