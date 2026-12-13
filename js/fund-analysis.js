@@ -158,11 +158,32 @@ function refreshFundChart(name,C){
 function factsheetIntelligence(n){const d=factsheetCatalog[String(S.sc?.[n]||'')],isin=S.isin?.[n];if(!calc().open.some(h=>h.name===n&&h.type==='mf'))return '';if(!d||(isin&&!d.isins?.includes(isin)))return '<div class="card pad"><p class="mut">No validated DataHub factsheet available for this scheme yet.</p></div>';const expenses=expenseCard(d.expenseHistory);
 const costs=expenses?'<section class="card pad">'+expenses+'</section>':'';
 if(!d.verifiedAsOf)return ''+costs+'<div class="card pad"><p class="mut">AMC factsheet unavailable for this scheme.</p></div>';
-const labels={directTER:'Direct total expense ratio',regularTER:'Regular total expense ratio',directBER:'Direct base expense ratio',regularBER:'Regular base expense ratio',aum:'AUM',averageAum:'Average AUM',equityTurnoverMultiple:'Equity turnover',grossTurnoverMultiple:'Gross exposure turnover',beta:'Beta',sharpe:'Sharpe ratio',sortino:'Sortino ratio',stddev:'Standard deviation',equityTurnover:'Equity turnover',totalTurnover:'Total turnover',riskFreeRate:'Risk-free rate',ytm:'Yield to maturity',modifiedDuration:'Modified duration',macaulayDuration:'Macaulay duration',largeCap:'Large cap',midCap:'Mid cap',smallCap:'Small cap'};const b=officialBenchmark(n);const rows=Object.entries(d.metrics||{}).filter(([k,v])=>Number.isFinite(v?.value));return '<div style="display:grid;gap:12px">'+costs+
-'<section class="card pad"><details class="fund-facts-info"><summary aria-label="Fund facts source and official benchmark">'+
-'<h3>Fund facts <span aria-hidden="true">ⓘ</span></h3></summary>'+
-'<p class="mut">AMC factsheet · '+esc(fd(d.verifiedAsOf))+' · MutualFundDataHub</p>'+
-'<p><small class="mut">Official benchmark</small><br><b>'+esc(b?.name||'Unavailable')+'</b></p></details>'+(rows.length?'<div class="kv fund-metric-boxes">'+rows.map(([k,v])=>'<div><small>'+esc(labels[k]||k.replace(/([a-z])([A-Z])/g,'$1 $2'))+'</small><b>'+v.value.toFixed(2)+' '+esc(v.unit||'')+'</b></div>').join('')+'</div>':'<p class="mut">No validated quantitative metrics available.</p>')+'<div class="mut" style="font-size:11px;line-height:1.4;margin-top:10px">'+(d.verifiedAsOf<new Date(Date.now()-62*864e5).toISOString().slice(0,10)?'<div>Older reporting period; latest factsheet not yet available.</div>':'')+(typeof d.metrics?.schemeType==='string'?'<div>'+esc(d.metrics.schemeType)+'</div>':'')+(Array.isArray(d.metrics?.fundManagers)?'<div>Fund managers: '+esc(d.metrics.fundManagers.map(x=>typeof x==='string'?x:x?.name).filter(Boolean).join(', '))+'</div>':'')+(typeof d.metrics?.inceptionDate==='string'?'<div>Scheme inception: '+esc(d.metrics.inceptionDate)+'</div>':'')+'</div></section></div>'}
+const labels={directTER:'Direct total expense ratio',regularTER:'Regular total expense ratio',directBER:'Direct base expense ratio',regularBER:'Regular base expense ratio',aum:'AUM',averageAum:'Average AUM',equityTurnoverMultiple:'Equity turnover',grossTurnoverMultiple:'Gross exposure turnover',beta:'Beta',sharpe:'Sharpe ratio',sortino:'Sortino ratio',stddev:'Standard deviation',equityTurnover:'Equity turnover',totalTurnover:'Total turnover',riskFreeRate:'Risk-free rate',ytm:'Yield to maturity',modifiedDuration:'Modified duration',macaulayDuration:'Macaulay duration',largeCap:'Large cap',midCap:'Mid cap',smallCap:'Small cap'};const b=officialBenchmark(n);const metrics=d.metrics||{};
+const rows=Object.entries(metrics).filter(([,v])=>Number.isFinite(v?.value));
+const format=v=>v.value.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+(v.unit?' '+esc(v.unit):'');
+const renderMetrics=entries=>entries.map(([key,v])=>`<div><small>${esc(labels[key]||key.replace(/([a-z])([A-Z])/g,'$1 $2'))}</small><b>${format(v)}</b></div>`).join('');
+const riskKeys=['beta','sharpe','sortino','stddev','riskFreeRate'];
+const turnoverKeys=['equityTurnoverMultiple','grossTurnoverMultiple','equityTurnover','totalTurnover'];
+const risk=rows.filter(([k])=>riskKeys.includes(k)),turnover=rows.filter(([k])=>turnoverKeys.includes(k));
+const other=rows.filter(([k])=>!['aum','averageAum',...riskKeys,...turnoverKeys].includes(k));
+const chips=[S.pc?.[n]?.cat?.replace(/^.*? - /,''),metrics.schemeType,typeof metrics.inceptionDate==='string'?'Since '+fd(metrics.inceptionDate):null].filter(x=>typeof x==='string'&&x.trim());
+const aum=Number.isFinite(metrics.aum?.value)?metrics.aum:null;
+const average=Number.isFinite(metrics.averageAum?.value)?metrics.averageAum:null;
+const managers=Array.isArray(metrics.fundManagers)?metrics.fundManagers.map(x=>typeof x==='string'?x:x?.name).filter(Boolean).join(', '):'';
+return `<section class="card pad fund-facts-card">
+ <details class="fund-facts-info"><summary aria-label="Fund facts source and official benchmark"><h3>Fund facts <span aria-hidden="true">ⓘ</span></h3></summary>
+ <p class="mut">AMC factsheet · ${esc(fd(d.verifiedAsOf))} · MutualFundDataHub</p>
+ <p><small class="mut">Official benchmark</small><br><b>${esc(b?.name||'Unavailable')}</b></p></details>
+ ${chips.length?`<div class="fund-fact-chips">${chips.map(chip=>`<span>${esc(chip)}</span>`).join('')}</div>`:''}
+ ${aum||average?`<div class="fund-aum">${aum?`<small>Assets under management</small><strong>${aum.unit==='Cr'?'₹':''}${format(aum)}</strong>`:''}${average?`<small>Average AUM ${average.unit==='Cr'?'₹':''}${format(average)}</small>`:''}</div>`:''}
+ ${expenses}
+ ${risk.length?`<h4 class="fund-metric-heading">Factsheet risk measures</h4><div class="fund-risk-strip">${renderMetrics(risk)}</div>`:''}
+ ${turnover.length?`<h4 class="fund-metric-heading">Turnover</h4><div class="kv fund-metric-boxes">${renderMetrics(turnover)}</div>`:''}
+ ${other.length?`<div class="kv fund-metric-boxes">${renderMetrics(other)}</div>`:''}
+ ${managers?`<p class="mut">Fund managers: ${esc(managers)}</p>`:''}
+ ${d.verifiedAsOf<new Date(Date.now()-62*864e5).toISOString().slice(0,10)?'<small class="mut">Latest factsheet unavailable; showing an older reporting period.</small>':''}
+ </section>`;
+}
 function refreshBm(){updateFundPeriodComparison();if(tab==='insights'&&!$('#fchw'))render();const w=$('#bmw');if(cur&&$('#fchw')){const C=calc();if(w)w.innerHTML=factsheetIntelligence(cur);refreshFundChart(cur,C)}}
 const officialHistory=new Map(),officialHistoryErrors=new Map();
 let factsheetCatalog={},mappingBusy=false,mappingCacheLoaded=false;
@@ -175,7 +196,10 @@ function expenseCard(history){
  const labels={directTER:'Direct TER',regularTER:'Regular TER',directBER:'Direct BER',regularBER:'Regular BER'};
  const rows=Object.entries(history[date]?.metrics||{}).filter(([key,v])=>Object.hasOwn(labels,key)&&v?.unit==='%'&&Number.isFinite(v.value)&&v.value>=0&&v.value<=10);
  if(!rows.length)return '';
- return '<h3>Fund costs</h3><p class="mut">AMFI expense ratios · '+esc(date)+'</p><div class="kv">'+rows.map(([key,v])=>'<div><small>'+labels[key]+'</small><b>'+v.value.toFixed(2)+'%</b></div>').join('')+'</div>';
+ const max=Math.max(.01,...rows.map(([,v])=>v.value));
+ return `<div class="fund-expenses"><h4 class="fund-metric-heading">Expense ratios</h4><small class="mut">AMFI · ${esc(date)}</small>
+ ${rows.map(([key,v])=>`<div class="fund-expense-row"><span>${labels[key]}</span><div class="fund-range-track" aria-hidden="true"><i style="width:${100*v.value/max}%"></i></div><b>${v.value.toFixed(2)}%</b></div>`).join('')}</div>`;
+
 }
 async function ensureBenchmarkMappings(){
  if(mappingBusy)return;
@@ -323,18 +347,30 @@ if(PRBUSY)return `<div class='card pad'><h3>Risk &amp; Returns</h3><p class='mut
 if(!P||!P.list[pcx.code])return `<div class='card pad'><h3>Risk &amp; Returns</h3><p class='mut'>Load trailing returns and risk ratios from historical NAVs.</p>${PRMSG?`<p class='err'>${esc(PRMSG)}</p>`:''}<button class='btn' data-a='peersgo'>Load risk &amp; returns</button></div>`;
 const m=P.list[pcx.code],L=Object.entries(P.list).map(([c,v])=>Object.assign({c},v)),dir=Object.fromEntries(PM.map(x=>[x[0],x[3]])),rk=rankOf(L,pcx.code,RK,dir[RK]),meta=PM.find(x=>x[0]===RK),
 item=(l,k,u,x)=>`<div><small>${l}</small><b>${fm(m[k],u)}</b><small class='fund-metric-reference'>Median ${fm(medOf(L,k),u)}</small></div>`,age=Math.floor((Date.now()-P.t)/864e5),ter=S.ter&&S.ter[n],C=calc(),h=C.open.find(x=>x.name===n);
-return `<div class='card pad'><h3>Risk &amp; Returns</h3><p class='mut'>Calculated from NAV history${P.anchor?' · '+esc(fd(P.anchor)):''}</p><h4 class='fund-metric-heading'>Trailing returns</h4><div class='kv fund-metric-boxes fund-metric-trailing'>${item('1 year','r1','%')}${item('3 years','r3','%')}${item('5 years','r5','%')}</div>
-<h4 class='fund-metric-heading'>SIP XIRR</h4><div class='kv fund-metric-boxes'>${item('3 years','s3','%')}${item('5 years','s5','%')}</div>
+const returnRows=[['1 year','r1'],['3 years','r3'],['5 years','r5'],['3 years','s3'],['5 years','s5']].map(([label,key])=>({label,value:m[key],median:medOf(L,key)}));
+const numbers=returnRows.flatMap(row=>[row.value,row.median]).filter(Number.isFinite);
+const min=Math.min(0,...numbers),max=Math.max(1,...numbers),position=value=>100*(value-min)/(max-min);
+const display=value=>Number.isFinite(value)?fm(value,'%'):'No data';
+const renderReturns=rows=>rows.map(({label,value,median})=>`<div class="fund-return-row">
+ <div class="fund-return-values"><span>${label}</span><strong>${display(value)}</strong></div>
+ <div class="fund-range-track" aria-hidden="true">
+ ${Number.isFinite(value)?`<i style="left:${position(Math.min(0,value))}%;width:${Math.abs(position(value)-position(0))}%"></i>`:''}
+ ${Number.isFinite(median)?`<em style="left:${position(median)}%"></em>`:''}</div>
+ <small class="mut">Median ${display(median)}</small></div>`).join('');
+return `<div class='card pad fund-return-card'><h3>Risk &amp; Returns</h3><p class='mut'>Calculated from NAV history${P.anchor?' · '+esc(fd(P.anchor)):''}</p>
+<div class="fund-return-key"><span>This fund</span><span>Category median</span></div>
+<h4 class='fund-metric-heading'>Trailing returns</h4>${renderReturns(returnRows.slice(0,3))}
+<h4 class='fund-metric-heading'>SIP XIRR</h4>${renderReturns(returnRows.slice(3))}
 <h4 class='fund-metric-heading'>3-year risk measures</h4><div class='kv fund-metric-boxes'>${item('Volatility','sd','%')}${item('Max drawdown','md','%')}${item('Sharpe ratio','sh','')}${item('Sortino ratio','so','')}${item('Beta','be','')}${item('Alpha','al','%')}</div>
 <p class='mut' style='margin-top:12px'>Category figures are medians. Sharpe and Sortino use a 6.5% risk-free rate. Beta and alpha compare with the category average${m.beB!=null?'; against your benchmark, beta is '+m.beB.toFixed(2)+' and alpha '+fm(m.alB,'%'):''}.</p>
-<label style='margin:14px 0 0'>Expense ratio, % a year (from the factsheet)<input data-ter type='number' step='0.01' inputmode='decimal' value='${ter==null?'':ter}' placeholder='e.g. 0.65'></label><p class='mut' id='terc' style='margin-top:6px'>${ter&&h?'Costs about '+cr(h.value*ter/100)+' a year at today’s value.':'Expense ratio and AUM are not in this data, so enter the expense ratio to see what it costs you.'}</p></div>
+<label style='margin:14px 0 0'>Expense ratio, % a year (from the factsheet)<input data-ter type='number' step='0.01' inputmode='decimal' value='${ter==null?'':ter}' placeholder='e.g. 0.65'></label><p class='mut' id='terc' style='margin-top:6px'>${ter&&h?'Costs about '+cr(h.value*ter/100)+' a year at today’s value.':'Enter an annual expense ratio to estimate the cost on your holding.'}</p></div>
 <div class='card pad'><h3>Category metrics · ${esc(catShort(pcx.cat))}</h3><p class='sa'>${rk?'#'+rk.rank+' of '+rk.total:'Not ranked'} <small>on ${esc(meta[1])}</small></p>${rk?`<div class='stk' style='margin:8px 0'><i style='width:${((rk.total-rk.rank+1)/rk.total*100).toFixed(2)}%;background:var(--gain)'></i><i style='flex:1;background:var(--line)'></i></div><p class='mut'>${m[RK]==null?'':'This fund: '+fm(m[RK],meta[2])+'. Category median: '+fm(medOf(L,RK),meta[2])+'. '}Top ${Math.ceil(rk.rank/rk.total*100)}% of Direct plans in the category.</p>`:`<p class='mut'>This fund has too little history for that measure.</p>`}<div class='chips' style='margin:10px 0 0'>${PM.map(x=>`<button data-rk='${x[0]}' class='${RK===x[0]?'sel':''}'>${x[1].replace(', 3Y',' 3Y')}</button>`).join('')}</div><button class='btn ghost' data-a='peerslist'>See all ${L.length} funds</button><p class='mut' style='margin-top:10px'>Data loaded ${age<1?'today':age+' day'+(age>1?'s':'')+' ago'}. <button class='mini' data-a='peersgo' style='margin:0 0 0 6px'>Refresh</button></p></div>`}
 function peersSheet(n,key){PK=key||PK;const pcx=S.pc&&S.pc[n],P=pcx&&PR[pcx.cat];if(!P)return;const L=Object.entries(P.list).map(([c,v])=>Object.assign({c},v)),dir=Object.fromEntries(PM.map(x=>[x[0],x[3]])),meta=PM.find(x=>x[0]===PK),v=L.filter(x=>x[PK]!=null).sort((a,b)=>dir[PK]>0?b[PK]-a[PK]:a[PK]-b[PK]);
 sheet(`<div class='hh'><div class='hm'><h3>${esc(catShort(pcx.cat))}</h3><small class='mut'>${L.length} Direct plans, sorted by ${esc(meta[1])}${v.length<L.length?' ('+(L.length-v.length)+' left out, too new for this measure)':''}</small></div></div><div class='chips'>${PM.map(x=>`<button data-pk='${x[0]}' class='${PK===x[0]?'sel':''}'>${x[1].replace(', 3Y',' 3Y')}</button>`).join('')}</div><div id='pl'>${peerRows(v,pcx.code,meta)}</div><button class='btn ghost' data-a='peerback'>Back to the fund</button>`)}
 const peerRows=(v,code,meta)=>v.map((x,i)=>`<div class='pr ${x.c===String(code)?'me':''}'><span class='rk'>${i+1}</span><div><b>${esc(x.n.replace(/ ?-? ?Direct( Plan)?( ?-? ?Growth( Option)?)?/i,'').trim()||x.n)}</b><small>${esc(x.h)}${x.r3!=null?'. 3Y '+fm(x.r3,'%'):''}${x.sh!=null?', Sharpe '+fm(x.sh,''):''}</small></div><strong>${fm(x[meta[0]],meta[2])}</strong></div>`).join('')||`<p class='mut'>No funds have enough history for this measure.</p>`;
 document.addEventListener('click',e=>{const el=e.target.closest('[data-a=peersgo],[data-a=peerslist],[data-a=peerback],[data-rk],[data-pk]');if(!el)return;const d=el.dataset;
 if(d.a==='peersgo'){const name=cur;ensureTer(name,true);peersLoad(name);}else if(d.a==='peerslist')peersSheet(cur);else if(d.a==='peerback')fundSheet(cur,1);else if(d.rk){RK=d.rk;updatePeersUi()}else if(d.pk)peersSheet(cur,d.pk)});
-document.addEventListener('input',e=>{if(e.target.dataset.ter!==undefined&&cur){const v=parseFloat(e.target.value);S.ter=S.ter||{};if(v>=0)S.ter[cur]=v;else delete S.ter[cur];save();const h=calc().open.find(x=>x.name===cur),t=$('#terc');if(t)t.textContent=v>0&&h?'Costs about '+cr(h.value*v/100)+' a year at today’s value.':'Expense ratio and AUM are not in this data, so enter the expense ratio to see what it costs you.'}});
+document.addEventListener('input',e=>{if(e.target.dataset.ter!==undefined&&cur){const v=parseFloat(e.target.value);S.ter=S.ter||{};if(v>=0)S.ter[cur]=v;else delete S.ter[cur];save();const h=calc().open.find(x=>x.name===cur),t=$('#terc');if(t)t.textContent=v>0&&h?'Costs about '+cr(h.value*v/100)+' a year at today’s value.':'Enter an annual expense ratio to estimate the cost on your holding.'}});
 
 let fundCompareMonths=60,fundPeersExpanded=true,fundInvestmentMode='lump',fundInvestmentAmounts={lump:100000,sip:10000};
 function sipReplay(rows,end,m){if(!end||!Array.isArray(rows)||!rows.length)return null;const price=d=>{const x=rows.filter(r=>r[0]<=d).at(-1);return x&&x[1]>0&&Date.parse(d)-Date.parse(x[0])<=7*86400000?x[1]:null};const last=price(end);if(!last)return null;let units=0;for(let i=m;i>0;i--){const p=price(addMD(end,-i));if(!p)return null;units+=1/p}return units*last/m-1}
