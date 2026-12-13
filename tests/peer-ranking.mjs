@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+
+const source=readFileSync(new URL('../js/fund-analysis.js',import.meta.url),'utf8');
+const start=source.indexOf('function periodPeerData');
+const end=source.indexOf('document.addEventListener',start);
+const anchor='2025-01-31',cat='Equity Scheme - Small Cap Fund';
+const coverage={A:{n:'First Fund',periods:{60:.24}},B:{n:'Held Fund'},C:{n:'Third Fund',periods:{60:.10}},D:{n:'New Fund',reasons:{60:'Insufficient history'}}};
+const context={S:{pc:{Held:{cat,code:'B'}}},PR:{[cat]:{anchor,coverage,expected:4}},verifiedPeerTer:()=>null,
+ officialBenchmark:()=>({name:'Small Cap TRI'}),fundPeersExpanded:true,catShort:s=>s.replace('Equity Scheme - ',''),
+ esc:s=>s,pc:n=>n.toFixed(2)+'%',PRBUSY:false,terMessage:''};
+const render=runInNewContext(source.slice(start,end)+'\n()=>periodPeerTable("Held",periodPeerData("Held","2025-01-31",60,.20,.15),v=>v===null?null:v*100,60)',context);
+const html=render();
+assert.match(html,/Small Cap Fund/);
+assert.match(html,/Your fund ranks #2 of 3/);
+assert.match(html,/5.00 percentage points/);
+assert.ok(html.indexOf('Held Fund')<html.indexOf('Small Cap TRI'));
+assert.ok(html.indexOf('Small Cap TRI')<html.indexOf('Third Fund'));
+assert.match(html,/Same category · 1 without a 5Y return/);
+assert.match(html,/Insufficient history/);
