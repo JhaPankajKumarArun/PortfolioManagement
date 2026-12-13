@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v360-delayed-nav';
+const CACHE_NAME = 'my-portfolio-pwa-v361-tax-exemption';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
