@@ -50,39 +50,6 @@ export function normalizeCharlie(raw,code,scheme,asOf){
 const charlieBase='https://api.charliealpha.in/v1/mf/';
 function openCharlieCache(){return new Promise((resolve,reject)=>{const q=indexedDB.open('public-charlie-holdings-v1',1);q.onupgradeneeded=()=>q.result.createObjectStore('catalog');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);q.onblocked=()=>reject(Error('Cache blocked'))})}
 function cacheOp(db,mode,key,value){return new Promise((resolve,reject)=>{const tx=db.transaction('catalog',mode),s=tx.objectStore('catalog'),q=mode==='readonly'?s.get(key):s.put(value,key);tx.oncomplete=()=>resolve(q.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}
-let catalogJob;
-async function charlieCatalog(names,fetcher){
- if(!catalogJob)catalogJob=syncCharlie(fetcher).finally(()=>{catalogJob=null});
- const {records,failures,diagnostics}=await catalogJob;
- const today=new Date().toISOString().slice(0,10);
- return {failures,diagnostics,rows:names.flatMap(name=>{const candidates=records.filter(x=>(normalize(x.scheme)===normalize(name)||normalize(x.providerScheme||'')===normalize(name))&&validateDisclosure(x,today));const dates=[...new Set(candidates.map(x=>x.date))].sort();const latest=candidates.filter(x=>x.date===dates.at(-1));if(!latest.length)return [];const signatures=new Set(latest.map(x=>JSON.stringify(x.holdings.map(h=>[h.isin,h.weight]).sort())));return signatures.size===1?[{...latest[0],scheme:name}]:[]})};
-}
-async function syncCharlie(fetcher){
- const db=await openCharlieCache();
- try{
- const state=await cacheOp(db,'readonly','state')||{records:[],cursor:0,period:null,last:0};
- const records=new Map(state.records.map(x=>[x.code,x]));
- if(state.order===3&&Date.now()-state.last<60000)return {records:[...records.values()],failures:0,diagnostics:state.diagnostics};
- const coverage=await readCatalog(charlieBase+'holdings-periods',fetcher);
- if(!/^\d{4}-\d{2}-\d{2}$/.test(coverage.latest_as_of))throw Error('Invalid disclosure period');
- const registry=await readCatalog('./data/amfi-registry.json',fetcher);
- if(!Array.isArray(registry.schemes)||registry.schemes.length<1000)throw Error('Incomplete public registry');
- const queue=registry.schemes.filter(s=>/^\d+$/.test(String(s.code))&&typeof s.name==='string').sort((a,b)=>Number(/direct.*growth/i.test(b.name))-Number(/direct.*growth/i.test(a.name))||Number(a.code)-Number(b.code));
- let cursor=state.period===coverage.latest_as_of&&state.order===3?state.cursor:0,failures=0,consecutive=0;const diagnostics={period:coverage.latest_as_of,universe:queue.length,accepted:0,rejected:0,errors:{},examples:[]};
- const today=new Date().toISOString().slice(0,10),deadline=Date.now()+45000;
- // Fixed public order and bounded batches, independent of portfolio membership.
- for(let n=0;n<30&&cursor<queue.length&&Date.now()<deadline;n++){
- const s=queue[cursor];
- try{const raw=await readCatalog(charlieBase+'holdings/'+s.code,fetcher);const d=normalizeCharlie(raw,s.code,s.name,today);if(d){if(!records.has(d.code)||records.get(d.code).date<=d.date)records.set(d.code,d);consecutive=0;diagnostics.accepted++}else{failures++;consecutive++;diagnostics.rejected++;if(diagnostics.examples.length<3)diagnostics.examples.push({code:s.code,expected:s.name,actual:raw.scheme_name,types:[...new Set(raw.holdings?.map(h=>h.holding_type))],sides:[...new Set(raw.holdings?.map(h=>h.position_side))],first:raw.holdings?.[0]})}cursor++}
- catch(e){failures++;diagnostics.errors[e.message]=(diagnostics.errors[e.message]||0)+1;if(/HTTP (403|429)/.test(e.message))break;cursor++;consecutive++}
- if(consecutive>=10&&Object.keys(diagnostics.errors).some(e=>!/HTTP 404/.test(e)))break;
- await new Promise(r=>setTimeout(r,1100));
- }
- diagnostics.cursor=cursor;diagnostics.cached=records.size;await cacheOp(db,'readwrite','state',{order:3,diagnostics,records:[...records.values()],cursor,period:coverage.latest_as_of,last:Date.now()});
- return {records:[...records.values()],failures,diagnostics};
- }finally{db.close()}
-}
-
 async function directCharlie(names,fetcher){
  const registry=await readCatalog('./data/amfi-registry.json',fetcher);
  if(!Array.isArray(registry.schemes))throw Error('Invalid AMFI registry');
