@@ -52,8 +52,23 @@ function rangeFill(){document.querySelectorAll('input[type=range]').forEach(r=>r
 function proj(r,C){return financialFeatures.projection(r,C,pl)}
 function lineChart(lines,xmax,ymax,main,xl,ymin){ymin=ymin||0;const W=320,H=172,L=56,R=8,T=10,B=26,X=x=>L+x/xmax*(W-L-R),Y=v=>T+(1-(Math.min(Math.max(v,ymin),ymax)-ymin)/(ymax-ymin))*(H-T-B),id='g'+Math.floor(Math.random()*1e9);
 const grid=[0,.25,.5,.75,1].map(f=>{const y=T+(1-f)*(H-T-B),v=ymin+(ymax-ymin)*f;return `<line x1='${L}' x2='${W-R}' y1='${y.toFixed(1)}' y2='${y.toFixed(1)}' class='gr'></line><text x='${L-5}' y='${(y+3).toFixed(1)}' text-anchor='end'>${f===0&&ymin===0?'0':cr(v)}</text>`}).join('');
-const d=p=>p.map((q,i)=>(i?'L':'M')+X(q[0]).toFixed(1)+' '+Y(q[1]).toFixed(1)).join(''),m=lines[main],lp=m.pts[m.pts.length-1];
-return `<svg viewBox='0 0 ${W} ${H}' role='img' aria-label='Chart'><defs><linearGradient id='${id}' x1='0' y1='0' x2='0' y2='1'><stop offset='0' style='stop-color:${m.color};stop-opacity:.3'></stop><stop offset='1' style='stop-color:${m.color};stop-opacity:0'></stop></linearGradient></defs>${grid}<path d='${d(m.pts)}L${X(lp[0]).toFixed(1)} ${Y(ymin).toFixed(1)}L${X(m.pts[0][0]).toFixed(1)} ${Y(ymin).toFixed(1)}Z' fill='url(#${id})'></path>${lines.map(l=>`<path d='${d(l.pts)}' fill='none' stroke='${l.color}' stroke-width='${l.w||2}' ${l.dash?`stroke-dasharray='4 4'`:''} stroke-linecap='round' stroke-linejoin='round'></path>`).join('')}<line id='fmk' x1='-10' x2='-10' y1='${T}' y2='${H-B}' class='mk'></line><text x='${L}' y='${H-8}'>${xl[0]}</text><text x='${W-R}' y='${H-8}' text-anchor='end'>${xl[1]}</text></svg>`}
+// Break the path and its shaded area at unavailable historical valuations.
+const paths=(points,fill=false)=>{
+ let path='',start=null,last=null;
+ const close=()=>{
+  if(fill&&start!==null)path+='L'+last+' '+Y(ymin).toFixed(1)+'L'+start+' '+Y(ymin).toFixed(1)+'Z';
+  start=null;
+ };
+ for(const [x,v] of points){
+  if(!Number.isFinite(v)){close();continue}
+  last=X(x).toFixed(1);
+  path+=(start===null?'M':'L')+last+' '+Y(v).toFixed(1);
+  start??=last;
+ }
+ close();
+ return path;
+},m=lines[main];
+return `<svg viewBox='0 0 ${W} ${H}' role='img' aria-label='Chart'><defs><linearGradient id='${id}' x1='0' y1='0' x2='0' y2='1'><stop offset='0' style='stop-color:${m.color};stop-opacity:.3'></stop><stop offset='1' style='stop-color:${m.color};stop-opacity:0'></stop></linearGradient></defs>${grid}<path d='${paths(m.pts,true)}' fill='url(#${id})'></path>${lines.map(l=>`<path d='${paths(l.pts)}' fill='none' stroke='${l.color}' stroke-width='${l.w||2}' ${l.dash?`stroke-dasharray='4 4'`:''} stroke-linecap='round' stroke-linejoin='round'></path>`).join('')}<line id='fmk' x1='-10' x2='-10' y1='${T}' y2='${H-B}' class='mk'></line><text x='${L}' y='${H-8}'>${xl[0]}</text><text x='${W-R}' y='${H-8}' text-anchor='end'>${xl[1]}</text></svg>`}
 function planRes(C){const n=pl.yrs,sc=[pl.ret-3,pl.ret,pl.ret+3].map(r=>proj(r,C)),ex=sc[1][n],real=ex[1]/Math.pow(1+pl.inf/100,n),mx=sc[2][n][1]*1.04,
 lines=[{pts:sc[2].map(p=>[p[0],p[1]]),color:'var(--gain)'},{pts:sc[0].map(p=>[p[0],p[1]]),color:'var(--loss)'},{pts:sc[1].map(p=>[p[0],p[2]]),color:'var(--mut)',dash:1,w:1.5},{pts:sc[1].map(p=>[p[0],p[1]]),color:'var(--acc)',w:3}];
 return `<section class='hero'><span class='lab'>Projected value in ${n} year${n>1?'s':''}</span><h1>${cr(ex[1])}</h1><p class='sub'>at ${pl.ret}% a year, from ${cr(C.tv)} today plus your SIP</p><div class='kp two'><div><small>You put in</small><strong>${cr(ex[2])}</strong></div><div><small>In today’s money</small><strong>${cr(real)}</strong></div></div></section>
