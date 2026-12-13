@@ -45,3 +45,29 @@ const since2018={open:[{name:'A',type:'mf',flows:[['2018-09-21',-10000]],valuati
 const replay=fullReplay('A',since2018);
 assert.equal(replay.events[0][0],'2018-09-21');
 assert.ok(Math.abs(replay.bv-10000*23131.67/6763.82)<1e-8);
+
+const periodsStart=src.indexOf('function chartPeriodXirr');
+const periodsEnd=src.indexOf('function bmCompare',periodsStart);
+const selectStart=src.indexOf("document.addEventListener('click',e=>{const el=e.target.closest('[data-s],[data-fp]')");
+const nodes=Object.fromEntries(['#fchw','#fund-chart-return','#fund-hero-return','#tri-summary'].map(id=>[id,{}]));
+const holding={open:[{name:'A',type:'mf',xirr:8,flows:[]}]};
+const periodContext={
+ fp:'MAX',cur:'A',PERS:['1M','3M','MAX'],xirr,esc:s=>s,pc:n=>n.toFixed(2)+'%',
+ $:id=>nodes[id],calc:()=>holding,fundChart:()=> 'chart',
+ fundPts:(_,period)=>[{d:period==='1M'?'2025-02-01':'2024-12-01',v:period==='1M'?110:100},{d:'2025-03-01',v:112}],
+ chartBenchmarkReplay:()=>({start:'2024-12-01',end:'2025-03-01',b:{name:'TRI'},bv:115,
+  rows:[['2024-12-01',100],['2025-02-01',105],['2025-03-01',115]],path:[['2024-12-01',1]],events:[['2024-12-01',-100]]}),
+ document:{addEventListener:(_,listener)=>{periodContext.click=listener}}
+};
+runInNewContext(src.slice(src.indexOf('function bmAt'),src.indexOf('function strictBenchmarkReplay'))+
+ src.slice(periodsStart,periodsEnd)+src.slice(selectStart,src.indexOf('\n',selectStart)),periodContext);
+const select=value=>periodContext.click({target:{closest:()=>({dataset:{fp:value}})}});
+select('1M');
+assert.match(nodes['#fund-chart-return'].innerHTML,/Your 1M return/);
+assert.match(nodes['#tri-summary'].innerHTML,/TRI 1M annualized XIRR/);
+const first=nodes['#tri-summary'].innerHTML;
+select('3M');
+assert.match(nodes['#fund-hero-return'].innerHTML,/3M annualized XIRR/);
+assert.notEqual(nodes['#tri-summary'].innerHTML.match(/<b>(.*?)<\/b>/)[1],first.match(/<b>(.*?)<\/b>/)[1]);
+select('MAX');
+assert.match(nodes['#fund-chart-return'].innerHTML,/8\.00%/);
