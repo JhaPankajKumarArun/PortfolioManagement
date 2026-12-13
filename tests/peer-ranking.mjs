@@ -73,3 +73,11 @@ context.PRBUSY=false;
 context.PR={[cat]:{anchor,coverage:{...coverage,E:{n:'Offline Fund',error:'NAV retrieval failed'}}}};
 assert.match(render(),/3 comparable funds/);
 assert.match(render(),/Could not load 1 fund histories/);
+
+const rateStart=source.indexOf('function selectedPeriodRate');
+const rateEnd=source.indexOf('function fundPeriodComparison',rateStart);
+const selectedPeriodRate=runInNewContext(source.slice(rateStart,rateEnd)+'\nselectedPeriodRate');
+assert.equal(selectedPeriodRate(23131.67/12147.43-1,60).toFixed(2),'13.75');
+assert.equal(selectedPeriodRate(1.1668**(1826/365)-1,60).toFixed(2),'16.69');
+assert.equal(selectedPeriodRate(.08,6),8);
+assert.equal(selectedPeriodRate(null,60),null);

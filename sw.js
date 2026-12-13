@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v371-compact-peer-table';
+const CACHE_NAME = 'my-portfolio-pwa-v372-calendar-cagr';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
