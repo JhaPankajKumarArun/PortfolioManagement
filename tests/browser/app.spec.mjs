@@ -333,14 +333,7 @@ test('fund performance chart compares growth and switches to holding value on mo
  await expect(intelligence.getByRole('heading',{name:'Peer comparison'})).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'Peer comparison'})).toBeVisible();
  await expect(intelligence.getByText('Estimate your annual expenses')).toHaveCount(0);
- const category = page.locator('#fund-period-comparison [data-peer-category]');
- await expect(intelligence.locator('[data-peer-category]')).toHaveCount(0);
- await category.locator('summary').click();
- await category.locator('[data-rk="sd"]').click();
- await expect(category).toHaveAttribute('open','');
- await expect(category.locator('[data-rk="sd"]')).toHaveClass('sel');
-
-
+ await expect(page.getByText('Category rankings by metric')).toHaveCount(0);
  await page.getByRole('button',{name:'Holding value',exact:true}).click();
  await expect(page.getByRole('button',{name:'Holding value',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#fcr')).toContainText('Invested');

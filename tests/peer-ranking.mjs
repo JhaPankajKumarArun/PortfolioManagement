@@ -17,6 +17,8 @@ assert.match(html,/3 comparable funds/);
 assert.doesNotMatch(html,/#\d/);
 assert.match(html,/white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
 assert.match(html,/5.00 percentage points/);
+assert.match(html,/peer-held-card[\s\S]*Your fund[\s\S]*5Y CAGR[\s\S]*20.00%/);
+assert.doesNotMatch(html,/Category rankings by metric/);
 assert.ok(html.indexOf('Held Fund')<html.indexOf('Small Cap TRI'));
 assert.ok(html.indexOf('Small Cap TRI')<html.indexOf('Third Fund'));
 assert.doesNotMatch(html,/New Fund|Insufficient history|without a 5Y return/);
