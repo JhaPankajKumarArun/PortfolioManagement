@@ -17,3 +17,6 @@ S.tx.push(csv(row('B')).fresh[0]);
 assert.deepEqual([...csv(row('B',10,100,'SIP')).upd],[1]);
 delete S.tx[0].folio;
 assert.equal(csv(row('A')).skip.length,1);
+const preview=csv(row('B'),row('C',10.0001,100.001));
+assert.deepEqual([...preview.matched],[2]);
+assert.equal(preview.fresh[0].price,100.001);
