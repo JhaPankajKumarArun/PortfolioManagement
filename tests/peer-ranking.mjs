@@ -19,3 +19,10 @@ assert.ok(html.indexOf('Held Fund')<html.indexOf('Small Cap TRI'));
 assert.ok(html.indexOf('Small Cap TRI')<html.indexOf('Third Fund'));
 assert.match(html,/Same category · 1 without a 5Y return/);
 assert.match(html,/Insufficient history/);
+
+const pricingStart=source.indexOf('function peerPeriodReturn');
+const pricingEnd=source.indexOf('const proxyIndexNames',pricingStart);
+const historicalReturn=runInNewContext(source.slice(pricingStart,pricingEnd)+'\nhistoricalBenchmarkReturn');
+const quotes=[['2021-12-10',100],['2026-12-11',200]];
+assert.equal(historicalReturn(quotes,'2021-12-13','2026-12-13'),1);
+assert.equal(historicalReturn(quotes,'2021-12-13','2026-12-15'),null);
