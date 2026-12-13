@@ -305,3 +305,25 @@ test('SIP totals and active status stay independent across folios',async({page})
  await expect(page.locator('.sipc').filter({hasText:'1234'})).toContainText('Stopped');
  await expect(page.locator('#app .hero h1')).toHaveText('₹1,000');
 });
+
+test('fund performance chart compares growth and switches to holding value on mobile',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const start='2026-01-01',end='2026-01-05',name='QA Growth Fund';
+ await seed(page,base,{tx:[{type:'mf',name,side:'buy',date:start,units:10,price:100}],px:{[name]:110},pxd:{[name]:end}});
+ await page.goto(base);
+ await expect(page.locator('.overview-hero')).toBeVisible();
+ await page.evaluate(({name,start,end})=>{
+  S.sc={[name]:'999'};
+  factsheetCatalog['999']={name:'NIFTY 500 TRI',verifiedAsOf:start};
+  officialHistory.set('nifty500',{rows:[[start,200],[end,210]],t:Date.now()});
+  NH[name]={d:[[start,100],[end,110]]};
+  fundSheet(name);
+ },{name,start,end});
+ await expect(page.getByRole('button',{name:'Performance',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#fcr')).toContainText('Fund NAV');
+ await expect(page.locator('#fcr')).toContainText('NIFTY 500 TRI');
+ await expect(page.locator('#fcr')).toContainText('+5.00%');
+ await page.getByRole('button',{name:'Holding value',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Holding value',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#fcr')).toContainText('Invested');
+});
