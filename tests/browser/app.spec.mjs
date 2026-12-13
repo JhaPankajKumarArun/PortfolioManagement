@@ -323,6 +323,11 @@ test('fund performance chart compares growth and switches to holding value on mo
  await expect(page.locator('#fcr')).toContainText('Fund NAV');
  await expect(page.locator('#fcr')).toContainText('NIFTY 500 TRI');
  await expect(page.locator('#fcr')).toContainText('+5.00%');
+ const intelligence=page.getByRole('region',{name:'Fund Intelligence'});
+ await expect(intelligence.getByRole('heading',{name:'Risk & Returns'})).toBeVisible();
+ await expect(intelligence.getByRole('heading',{name:'Peer comparison'})).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'Peer comparison'})).toBeVisible();
+
  await page.getByRole('button',{name:'Holding value',exact:true}).click();
  await expect(page.getByRole('button',{name:'Holding value',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#fcr')).toContainText('Invested');

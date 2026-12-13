@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v379-fund-performance-chart';
+const CACHE_NAME = 'my-portfolio-pwa-v380-fund-intelligence-ratios';
 const APP_SHELL = [
   './data/smallcap250-tri-2018-2020.json',
   './js/vendor/pdf.min.js',
