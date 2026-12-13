@@ -386,3 +386,25 @@ html[data-privacy="amounts"] svg text,html[data-privacy="full"] svg text{visibil
 
 /* Separate the search field from holding cards without changing card density. */
 #holding-results{margin-top:12px;}
+
+.financial-overview > button[data-t] {
+ display:grid;
+ grid-template-columns:minmax(0,1fr) fit-content(42%) auto;
+ align-items:center;
+ width:100%;
+ min-height:48px;
+ gap:10px;
+ padding:14px 0;
+ border:0;
+ border-top:1px solid var(--line);
+ background:transparent;
+ color:var(--ink);
+ font:inherit;
+ text-align:left;
+ overflow-wrap:anywhere;
+ cursor:pointer;
+}
+.financial-overview > button[data-t] small {display:block;color:var(--mut);margin-top:4px;line-height:1.4}
+.financial-overview > button[data-t] strong {text-align:right;font-variant-numeric:tabular-nums}
+.financial-overview > button[data-t]:hover b {text-decoration:underline}
+.financial-overview > button[data-t] [aria-hidden] {font-size:22px;color:var(--mut)}

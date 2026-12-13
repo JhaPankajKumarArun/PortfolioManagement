@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {goalProjection} from '../js/engines/goals.mjs';
+import {goalProjection,goalOutlook} from '../js/engines/goals.mjs';
 const g={target:120000,saved:0,monthly:10000,years:1,rate:0,inflation:0};
 const p=goalProjection(g);
 assert.equal(p.projected,120000);assert.equal(p.requiredMonthly,10000);assert.equal(p.shortfall,0);
@@ -10,3 +10,8 @@ const q=goalProjection({...g,rate:12,monthly:0,saved:100000});
 assert.ok(Math.abs(q.projected-112000)<1e-7);
 assert.ok(goalProjection({...g,rate:-10}).shortfall>0);
 console.log('Goal fixtures passed');
+const outlook=goalOutlook([g,{...g,monthly:8000},null]);
+assert.equal(outlook.valid.length,2);
+assert.equal(outlook.onTrack,1);
+assert.equal(outlook.extra,2000);
+assert.equal(outlook.rows[2].index,2);

@@ -249,3 +249,30 @@ test('monthly backup reminder follows successful copies of current records',asyn
  await page.reload();
  await expect(reminder).toBeVisible();
 });
+
+test('overview connects wealth, goal funding and price review without changing the portfolio',async({page})=>{
+ const wealthProfile={property:10000,cash:5000,otherAssets:0,loans:3000,income:6000,expenses:4000,emi:500,emergency:1000};
+ const goals=[{id:'trip',name:'Trip',target:120000,saved:0,monthly:8000,years:1,rate:0,inflation:0}];
+ const data={...fixture,wealthProfile,goals};
+ await page.setViewportSize({width:320,height:568});
+ await seed(page,base,data);await page.goto(base);
+ const panel=page.locator('.financial-overview');
+ await expect(panel).toContainText('₹13,200');
+ await expect(panel).toContainText('₹1,500');
+ await expect(panel).toContainText('₹2,000 more per month');
+ await expect(panel).toContainText('0 of 1 on track');
+ await expect(panel.locator('[data-t=data]')).toContainText('1 of 1');
+ await panel.locator('[data-t=planning]').click();
+ await expect(page.locator('#planning-goals')).toContainText('0 of 1 on track');
+ await nav(page,'home','Overview');
+ await panel.locator('[data-t=wealth]').first().click();
+ await expect(page.locator('#ttl')).toHaveText('Net worth & financial health');
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).tx)).toEqual(data.tx);
+});
+
+test('saved plans remain accessible without open holdings',async({page})=>{
+ await seed(page,base,{tx:[],px:{},goals:[{id:'test',name:'Test',target:1000,saved:1000,monthly:0,years:1,rate:0,inflation:0}]});
+ await page.goto(base);
+ await expect(page.locator('.financial-overview')).toContainText('1 of 1 on track');
+ await expect(page.locator('.empty')).toContainText('Import a statement');
+});

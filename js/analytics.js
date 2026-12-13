@@ -123,9 +123,43 @@ function backupReminder(){
  if(copied>0&&age>=0&&age<30*86400000)return '';
  return `<button type="button" class="btn ghost" data-a="open-backup">Back up your portfolio · Save a copy outside this browser</button>`;
 }
-function home(C){if(!C.open.length)return empty();const mf=C.open.filter(h=>h.type==='mf'),stocks=C.open.filter(h=>h.type==='stock'),mfValue=mf.reduce((s,h)=>s+h.value,0),stockValue=stocks.reduce((s,h)=>s+h.value,0),share=C.tv>0?Math.max(0,Math.min(100,100*mfValue/C.tv)):0;
+function financialOverview(C){
+ const wealth=S.sample?null:financialFeatures.wealthSummary(C.tv,S.wealthProfile);
+ let goals;
+ try{goals=financialFeatures.goalOutlook(readGoals())}catch{goals=null}
+ const review=C.open.filter(h=>h.valuation?.status==='stale'||h.valuation?.estimated||!h.valuation?.date);
+ const row=(tab,label,value,note)=>`<button type="button" data-t="${tab}">
+  <span><b>${label}</b><small>${note}</small></span><strong>${value}</strong><span aria-hidden="true">›</span>
+ </button>`;
+ let items='';
+ if(wealth){
+  items+=row('wealth','Net worth',cr(wealth.netWorth),'Portfolio and other assets less debts');
+  items+=row('wealth','Monthly cash flow',cr(wealth.surplus),wealth.surplus<0?'Expenses and EMIs exceed income':'Income less expenses and EMIs');
+ }else if(!S.sample){
+  items+=row('wealth','Net worth and cash flow',S.wealthProfile?'Review':'Set up','Add assets, debts, income and expenses');
+ }
+ if(!goals||goals.valid.length!==goals.rows.length){
+  items+=row('planning','Financial goals','Review','Some goals could not be included');
+ }else if(goals.valid.length){
+  const note=goals.extra>0?cr(goals.extra)+' more per month needed':'Projected to meet all targets';
+  items+=row('planning','Financial goals',goals.onTrack+' of '+goals.valid.length+' on track',note);
+ }else{
+  items+=row('goal-create','Financial goals','Add goal','Plan for a future expense');
+ }
+ if(review.length)items+=row('data','Review valuation quality',String(review.length)+' of '+C.open.length,'Holdings with stale, estimated or undated prices');
+ return `<section class="card pad financial-overview" aria-labelledby="financial-heading">
+  <h2 id="financial-heading">Financial overview</h2>${items}${backupReminder()}
+ </section>`;
+}
+function home(C){
+ if(!C.open.length){
+  let hasPlan=!!S.wealthProfile;
+  try{hasPlan||=readGoals().length>0}catch{hasPlan=true}
+  return (hasPlan?financialOverview(C):'')+empty();
+ }
+ const mf=C.open.filter(h=>h.type==='mf'),stocks=C.open.filter(h=>h.type==='stock'),mfValue=mf.reduce((s,h)=>s+h.value,0),stockValue=stocks.reduce((s,h)=>s+h.value,0),share=C.tv>0?Math.max(0,Math.min(100,100*mfValue/C.tv)):0;
 return(S.sample?`<div class='warn'>You’re viewing sample data.<button data-a='clear'>Clear it and start with your own</button></div>`:'')+`<div class='overview'><section class='hero overview-hero'><div class='hl'><span class='lab'>PORTFOLIO VALUE</span><button type='button' class='overview-refresh ${LV.busy?'spin':''}' data-a='livego' aria-label='Refresh mutual fund NAVs' ${LV.busy?'disabled aria-busy="true"':''}>${IC.refresh}</button></div><h1 class='portfolio-full-value'>${holdingChangeAmount(C.tv).replace(/^\+/,'')}</h1><div id='overview-day-change' class='overview-day-change'>${dailyHoldingMarkup(C.open,false)}</div><p class='sub'>${valuationSummary(C.open)}</p><p class='overview-refresh-status' role='status'>${esc(liveNote().trim())}</p><div class='overview-kpis overview-kpis-compact'><div><small>Invested</small><strong>${cr(C.tc)}</strong></div><div><small class='overview-gain-label'>Gain <span class='${cls(C.pl)}'>(${pc(C.plp)})</span></small><strong class='${cls(C.pl)}'>${cr(C.pl)}</strong></div><div><small>XIRR (p.a.)</small><strong class='${Number.isFinite(C.xirr)?cls(C.xirr):""}'>${Number.isFinite(C.xirr)?pc(C.xirr):'N/A'}</strong></div></div></section>
-<section class='card pad'><h2>Portfolio performance</h2><div id='pfw'>${overviewPerformance(C)}</div></section><div class='overview-prices'>${C.open.some(h=>h.valuation?.status==='stale'||h.valuation?.estimated||!h.valuation?.date)?`<button class='btn ghost' data-t='data'>Review valuation quality ›</button>`:''}</div>${backupReminder()}
+<section class='card pad'><h2>Portfolio performance</h2><div id='pfw'>${overviewPerformance(C)}</div></section>${financialOverview(C)}
 <section class='card pad overview-mix'><div class='overview-heading'><h2>Investment mix</h2><span>${C.open.length} holdings</span></div><div class='mix-track' role='img' aria-label='Mutual funds ${share.toFixed(2)} percent of portfolio'><span style='width:${share}%'></span></div><div class='mix-legend'><div><small><i></i> Mutual funds · ${mf.length}</small><strong>${cr(mfValue)}</strong></div><div><small><i></i> Stocks · ${stocks.length}</small><strong>${cr(stockValue)}</strong></div></div><p class='mut'>By holding type, not underlying asset exposure.</p></section>
 <div class='overview-heading'><h2>Top holdings</h2><button type='button' data-t='list'>View all ›</button></div><div class='list'>${[...C.open].sort((a,b)=>b.value-a.value).slice(0,5).map(h=>bar(h,C.tv)).join('')}</div></div>`}
 let insightView='performance';

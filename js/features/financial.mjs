@@ -20,3 +20,5 @@ export const remainingLots=calculateRemainingLots;
 export const performance=calculatePerformance;
 
 export const stressRisk=stressExposure;
+export {wealthSummary} from '../engines/wealth.mjs';
+export {goalOutlook} from '../engines/goals.mjs';

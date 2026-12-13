@@ -14,3 +14,11 @@ export function fundingPlan(goals,available,monthlyBudget){
  const extra=rows.reduce((s,r)=>s+Math.max(0,r.projection.requiredMonthly-r.goal.monthly),0);
  return {saved,committed,required,extra,unallocated:Math.max(0,available-saved),overallocated:Math.max(0,saved-available),budgetGap:Math.max(0,committed+extra-monthlyBudget),rows};
 }
+
+// Overview and Planning must count the same goals and use the same funding gap.
+export function goalOutlook(goals){
+ const rows=goals.map((g,index)=>({g,index,p:g&&goalProjection(g)}));
+ const valid=rows.filter(row=>row.p);
+ const extra=valid.reduce((sum,{g,p})=>sum+Math.max(0,p.requiredMonthly-g.monthly),0);
+ return {rows,valid,extra,onTrack:valid.filter(({p})=>p.shortfall===0).length};
+}
