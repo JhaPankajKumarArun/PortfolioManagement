@@ -234,3 +234,18 @@ test('edit a goal without changing its identity or duplicating it',async({page})
  await expect(page.locator('.planning-goal')).toHaveCount(1);
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).goals)).toEqual([{...goal,monthly:1500}]);
 });
+
+test('monthly backup reminder follows successful copies of current records',async({page})=>{
+ await seed(page);await page.goto(base);
+ const reminder=page.locator('[data-a=open-backup]');
+ await reminder.click();
+ await expect(page.locator('#bk')).toBeFocused();
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{}}}));
+ await page.locator('[data-a=copy]').click();
+ await expect(page.locator('#msg')).toContainText('Backup copied');
+ await nav(page,'home','Overview');
+ await expect(reminder).toHaveCount(0);
+ await page.evaluate(()=>localStorage.setItem('portfolio-last-copy-v1',String(Date.now()-31*86400000)));
+ await page.reload();
+ await expect(reminder).toBeVisible();
+});
