@@ -4,8 +4,13 @@ const PA_RF=0.065;
 function paMonthEnd(s){const y=+s.slice(0,4),m=+s.slice(5,7)-1;return new Date(Date.UTC(y,m+1,0)).toISOString().slice(0,10)}
 function riskHistPrice(S,PWH,NH,asOf,dnum,name,type,d,bases=new Map()){
  // Legacy stock histories have no verified adjustment basis. Do not mix pre-action prices with raw FIFO quantities.
- const actions=S.corporateActions??[],meta=bases.get(name),basis=typeof meta==='string'?meta:meta?.basis??'unknown';const stockRows=(PWH?.[name]??[]).map(([date,price])=>[date,normalizeHistoricalPrice({price,date,name,type,basis,adjustedThrough:meta?.adjustedThrough,actions})]).filter(([date])=>!actions.some(a=>a.name===name&&a.type===type&&a.date>date&&a.date<=d));
- const p=resolvePrice(d,[{rows:type==='stock'?stockRows:NH?.[name]?.d,source:'history'},{rows:d===asOf&&new Set((S.tx||[]).filter(t=>t?.name===name).map(t=>t.type)).size<=1?[[S.pxd?.[name],S.px?.[name]]].filter(([date])=>!actions.some(a=>a.name===name&&a.type===type&&a.date>date&&a.date<=d)):[],source:'cached market'}]);
+ const actions=S.corporateActions??[],meta=bases.get(name),basis=typeof meta==='string'?meta:meta?.basis??'unknown';
+ // An action changes the unit basis. Never carry a prior quote across it.
+ const cutoff=actions.reduce((last,a)=>a.name===name&&a.type===type&&a.date<=d&&a.date>last?a.date:last,'');
+ const rows=type==='stock'?(PWH?.[name]??[]).map(([date,price])=>[date,normalizeHistoricalPrice({price,date,name,type,basis,adjustedThrough:meta?.adjustedThrough,actions})]):NH?.[name]?.d??[];
+ const cached=d===asOf&&S.pxd?.[name]>=cutoff&&new Set((S.tx||[]).filter(t=>t?.name===name).map(t=>t.type)).size<=1;
+ const p=resolvePrice(d,[{rows:cutoff?rows.filter(([date])=>date>=cutoff):rows,source:'history'},
+  {rows:cached?[[S.pxd[name],S.px?.[name]]]:[],source:'cached market'}]);
  return p.status==='market'?p.price:null;
 }
 function riskPortfolioAt(S,price,d){const holdings=fifoLedger(S.tx,d,S.corporateActions??[]);let value=0,missing=[];
@@ -26,7 +31,7 @@ function calculateRiskStats(B){const p=B.points,monthly=p.filter((x,i)=>i>0&&x.r
  let peak=0,mdd=0;const dd=p.map(x=>{peak=Math.max(peak,x.index);const z=peak>0?x.index/peak-1:0;mdd=Math.min(mdd,z);return{d:x.d,dd:z}});
  const roll=[];for(let i=12;i<p.length;i++){const a=p[i-12].index,b=p[i].index;if(a>0&&p[i].d===paMonthEnd(p[i].d)&&p[i-12].d===paMonthEnd(p[i-12].d)&&monthly.includes(p[i])&&p.slice(i-11,i+1).every(x=>monthly.includes(x)))roll.push({d:p[i].d,r:(Math.pow(b/a,1)-1)*100})}
  const best=rets.length?Math.max(...rets):null,worst=rets.length?Math.min(...rets):null;
- return{...B,ready:true,months:rets.length,negativeMonths:rets.filter(x=>x<0).length,downsideVol:down*Math.sqrt(12)*100,vol:vol*100,sh,so,mdd:mdd*100,dd,roll,best:best*100,worst:worst*100,rf:PA_RF*100};
+ return{...B,ready:true,monthlyEnd:monthly.at(-1).d,months:rets.length,negativeMonths:rets.filter(x=>x<0).length,downsideVol:down*Math.sqrt(12)*100,vol:vol*100,sh,so,mdd:mdd*100,dd,roll,best:best*100,worst:worst*100,rf:PA_RF*100};
 }
 
 export { PA_RF, paMonthEnd, riskHistPrice, riskPortfolioAt, calculateRiskSeries, calculateRiskStats };

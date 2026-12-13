@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v353-aligned-returns';
+const CACHE_NAME = 'my-portfolio-pwa-v354-risk-history';
 const APP_SHELL = [
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
