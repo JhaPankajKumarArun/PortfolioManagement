@@ -18,3 +18,21 @@ assert.ok(Math.abs(pStats(monthly).s3)<1e-7);
 monthly.splice(24,1);
 assert.equal(pStats(monthly).r1,null);
 assert.equal(pStats(monthly).s3,null);
+
+const comparison = {open:[{name:'A',type:'mf',flows:[['2024-01-01',-9000]],valuation:{date:'2025-05-01'}}]};
+const compare = runInNewContext(
+ src.slice(src.indexOf('function bmAt'),src.indexOf('function refreshBm'))+'\n(n,C)=>bmCard(n,bmCompare(n,C))',
+ {
+  officialBenchmark:()=>({name:'NIFTY 500 TRI',verifiedAsOf:'2024-05-01'}),
+  officialRows:()=>[['2024-05-01',100],['2025-05-01',120]],
+  fundPts:()=>[{v:10000}],fd:d=>d,xirr,pc:n=>String(n),cr:n=>String(n),esc:s=>s,
+  calc:()=>comparison,S:{sc:{A:'1'}},factsheetCatalog:{1:{verifiedAsOf:'2025-04-30'}},expenseCard:()=>''
+ });
+const card=compare('A',comparison);
+assert.match(card,/Benchmark value \(partial\)<\/small><b>12000/);
+assert.match(card,/2024-05-01 – 2025-05-01/);
+assert.doesNotMatch(card,/Unavailable/);
+comparison.open[0].flows=[['2024-05-01',-10000]];
+assert.match(compare('A',comparison),/Benchmark value<\/small><b>12000/);
+comparison.open[0].valuation.estimated=true;
+assert.match(compare('A',comparison),/Benchmark value<\/small><b>Unavailable/);
