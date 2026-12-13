@@ -18,4 +18,5 @@ const src=readFileSync(new URL('../js/performance.js',import.meta.url),'utf8');
 const daily=runInNewContext(src.slice(src.indexOf('function authoritativeDaily'),src.indexOf('function calendarDayPerformance'))+'authoritativeDaily',{
  dailyHoldingAggregate:()=>({changes:[{h:{},c:{}},{h:{},c:{}}],count:2,total:2,aligned:false}),dayAdd:()=>start,perfEnd:()=>end
 });
-assert.equal(daily({open:[]}).hist,true);
+assert.equal(daily({open:[]}).hist,false);
+assert.equal(daily({open:[]}).mixed,true);
