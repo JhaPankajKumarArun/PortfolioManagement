@@ -6,23 +6,23 @@ const source=readFileSync(new URL('../js/fund-analysis.js',import.meta.url),'utf
 const start=source.indexOf('function periodPeerData');
 const end=source.indexOf('document.addEventListener',start);
 const anchor='2025-01-31',cat='Equity Scheme - Small Cap Fund';
-const coverage={A:{n:'First Fund',h:'First Mutual Fund',periods:{60:.24,36:.16},sharpes:{60:.72,36:.50}},B:{n:'Held Fund'},C:{n:'Third Fund',periods:{60:.10}},D:{n:'New Fund',reasons:{60:'Insufficient history'}}};
+const coverage={A:{n:'First Fund',h:'Different Mutual Fund',periods:{60:.24,36:.16},sharpes:{60:.72,36:.50}},B:{n:'Held Fund'},C:{n:'Third Fund',periods:{60:.10}},D:{n:'New Fund',reasons:{60:'Insufficient history'}}};
 const context={S:{pc:{Held:{cat,code:'B'}}},PR:{[cat]:{anchor,coverage,expected:4}},verifiedPeerTer:()=>null,
  officialBenchmark:()=>({name:'Small Cap TRI'}),fundPeersExpanded:true,catShort:s=>s.replace('Equity Scheme - ',''),
  esc:s=>s,pc:n=>n.toFixed(2)+'%',PRBUSY:false,terMessage:''};
 const render=runInNewContext(source.slice(start,end)+'\n()=>periodPeerTable("Held",periodPeerData("Held","2025-01-31",60,.20,.15),v=>v===null?null:v*100,60)',context);
 const html=render();
 const renderThreeYears=runInNewContext(source.slice(start,end)+'\n()=>periodPeerTable("Held",periodPeerData("Held","2025-01-31",36,.14,.12),v=>v*100,36)',context);
-assert.match(renderThreeYears(),/3Y CAGR[\s\S]*Sharpe 0.50[\s\S]*16.00%/);
-assert.doesNotMatch(renderThreeYears(),/Sharpe 0.72/);
+assert.match(renderThreeYears(),/3Y CAGR[\s\S]*Sharpe <\/span>0.50[\s\S]*16.00%/);
+assert.doesNotMatch(renderThreeYears(),/Sharpe <\/span>0.72/);
 assert.match(html,/Small Cap Fund/);
 assert.match(html,/5Y CAGR · 3 comparable funds/);
 assert.doesNotMatch(html,/Refresh peer comparison|data-a="peersgo"/);
 const getAverage=runInNewContext(source.slice(start,end)+'\n()=>periodPeerData("Held","2025-01-31",60,.20,.15).avg',context);
 assert.ok(Math.abs(getAverage()-.18)<1e-10);
-assert.doesNotMatch(html,/#\d|First Mutual Fund/);
+assert.doesNotMatch(html,/#\d|Different Mutual Fund/);
 assert.doesNotMatch(html,/<small>5Y CAGR<\/small>/);
-assert.match(html,/Sharpe 0.72/);
+assert.match(html,/Sharpe <\/span>0.72/);
 assert.equal((html.match(/class="pr peer-fund-card/g)||[]).length,4);
 assert.match(html,/5.00 percentage points/);
 assert.match(html,/peer-fund-card me[\s\S]*Your fund[\s\S]*20.00%/);
