@@ -457,9 +457,7 @@ function periodPeerTable(n,p,rate,m){
      .replace(/\s*[-–]?\s*\b(?:direct(?: plan)?\s*[-–]?\s*(?:growth(?: option)?|growth plan)|growth(?: option)?\s*[-–]?\s*direct(?: plan)?)$/i,'').trim()||row.name;
     const sharpe=Number.isFinite(row.sharpe)?row.sharpe.toFixed(2):'—';
     return `<li class="pr peer-fund-card${isHeld?' me':isBenchmark?' peer-benchmark-card':''}">
-     <div>${isHeld?'<small>Your fund</small>':isBenchmark?'<small>Benchmark</small>':''}
-      <b title="${esc(row.name)}">${esc(name)}</b>
-     </div>
+     <div class="peer-fund-name" title="${esc(row.name)}">${isHeld?'<small>Your fund · </small>':isBenchmark?'<small>Benchmark · </small>':''}${esc(name)}</div>
      <span class="peer-fund-sharpe"><span class="peer-metric-label">Sharpe </span>${sharpe}</span>
      <span class="peer-fund-ter"><span class="peer-metric-label">TER </span>${expense(row)}</span>
      <strong class="peer-fund-return"><span class="peer-metric-label">Return </span>${pc(rate(row.v))}</strong>

@@ -1,10 +1,10 @@
-const CACHE_NAME = 'my-portfolio-pwa-v395-peer-metric-columns';
+const CACHE_NAME = 'my-portfolio-pwa-v396-single-line-peer-names';
 const APP_SHELL = [
   './data/smallcap250-tri-2018-2020.json',
   './js/vendor/pdf.min.js',
   './js/vendor/pdf.worker.min.js',
   './index.html',
-  './css/app.css?v=193',
+  './css/app.css?v=194',
   './js/engines/portfolio.mjs',
   './js/engines/ledger.mjs',
   './js/engines/valuation.mjs',
