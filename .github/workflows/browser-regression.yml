@@ -30,5 +30,7 @@ jobs:
         if: always()
         with:
           name: browser-regression-report
-          path: playwright-report/
+          path: |
+            playwright-report/
+            test-results/
           retention-days: 7

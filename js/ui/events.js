@@ -1,8 +1,28 @@
 const portfolioScroll=new Map();
 function navigatePortfolio(next){if(next===tab)return;portfolioScroll.set(tab,window.scrollY);tab=next;render();window.scrollTo(0,portfolioScroll.get(next)||0)}
 document.addEventListener('click',e=>{if(e.target.id==='bd')return closeSheet();const el=e.target.closest('[data-t],[data-f],[data-h],[data-a]');if(!el)return;const d=el.dataset;
-if(d.t){navigatePortfolio(d.t)}else if(d.f){flt=d.f;render()}else if(d.h)histSheet(d.h);
-else if(d.a==='delh'){if(twice(el,'del','Tap again to remove')){S.tx=S.tx.filter(t=>t.name!==cur);['px','pxd','isin','sc','nf','ppx','elss','cls','ter'].forEach(k=>{if(S[k])delete S[k][cur]});save();closeSheet();render()}}
+if(d.t){navigatePortfolio(d.t)}else if(d.f){flt=d.f;render()}else if(d.h)histSheet(d.h,false,d.holdingType);
+else if(d.a==='delh'){
+ const {holdingName:name,holdingType:type}=d;
+ if(!name||!['mf','stock'].includes(type)||!twice(el,'del','Tap again to remove'))return;
+ const matches=row=>row.name===name&&row.type===type;
+ const tx=S.tx.filter(row=>!matches(row));
+ if(tx.length===S.tx.length)return;
+ const candidate={...S,tx};
+ if(S.corporateActions)candidate.corporateActions=S.corporateActions.filter(row=>!matches(row));
+ if(!tx.some(row=>row.name===name)){
+  for(const key of ['px','pxd','isin','sc','nf','ppx','elss','cls','ter']){
+   if(!S[key])continue;
+   candidate[key]={...S[key]};
+   delete candidate[key][name];
+  }
+ }
+ try{persistReplacement(localStorage,candidate)}catch{
+  alert('Holding could not be removed. Check available storage or reload if another tab changed the portfolio.');
+  return;
+ }
+ S=candidate;closeSheet();render();
+}
 else if(d.a==='swuse'){sw.wd=+d.v;render()}else if(d.a==='pwrefresh'){PW_LAST=0;pwSyncStocks(true)}
 else if(d.a==='sample'){if(S.sample||confirm('Replace the current portfolio with sample data? A local checkpoint will be retained.'))sample()}
 else if(d.a==='clear'){if(confirm('Erase the active portfolio and goals? A local checkpoint will be retained.')){const candidate={tx:[],px:{},goals:[]};try{persistReplacement(localStorage,candidate);S=candidate;render()}catch{alert('Erase failed. Existing portfolio retained.')}}}

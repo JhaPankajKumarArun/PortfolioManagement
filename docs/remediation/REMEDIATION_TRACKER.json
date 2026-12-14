@@ -1,0 +1,360 @@
+{
+  "baseline": {
+    "PortfolioManagement": "59501adc6c5c12a439086ce3dbb821da3695d9a2",
+    "MutualFundDataHub": "4922ef65971fbcd8eab124b2e0e0be6a91a9c406"
+  },
+  "original_scope": 16,
+  "audit_reference": "https://github.com/JhaPankajKumarArun/PortfolioManagement/pull/2",
+  "issues": [
+    {
+      "issue_id": "REM-001",
+      "original_audit_finding_id": "PM-001",
+      "phase": 1,
+      "severity": "P1",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/analytics.js",
+        "js/performance.js"
+      ],
+      "root_cause": "The previous available price is accepted inside a seven-calendar-day gap. Alignment checks compare intervals with each other without checking the expected session.",
+      "reproduction_evidence": "Independent Node probe returned ₹100 and 10% over five days. authoritativeDaily also consumes the aggregate in js/performance.js:7.",
+      "proposed_fix": "Use a shared session/coverage policy and distinguish the latest published moves from a date-aligned 1D return.",
+      "implemented_fix": "Presents a 1D figure only for a shared adjacent weekday session. Other measured intervals show latest published changes and actual dates.",
+      "regression_test_ids": "holding-values.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "20b1488e9d0cb95312290c422fa0ca85952a0971",
+      "dependencies": "Validated session calendar or a conservative unavailable rule when coverage is unknown.",
+      "acceptance_criteria": "The five-day fixture never renders as 1D. A verified Friday–Monday session does. Mixed intervals remain visible in breakdown.",
+      "current_status": "Verified",
+      "remaining_blockers": "No licensed market holiday calendar is provided. Holiday gaps use conservative explicit interval labeling."
+    },
+    {
+      "issue_id": "REM-002",
+      "original_audit_finding_id": "PM-002",
+      "phase": 1,
+      "severity": "P1",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/engines/portfolio.mjs"
+      ],
+      "root_cause": "Quote date and XIRR terminal cash-flow date are selected separately.",
+      "reproduction_evidence": "Engine shows a stale quote and 4.8809% XIRR. The 365-day quote-date XIRR is 10%.",
+      "proposed_fix": "Define one holdings/portfolio return policy for stale, estimated and mixed-date quotes. Surface the terminal date and withhold returns when flows cannot be aligned.",
+      "implemented_fix": "Uses India civil dates and quote-date terminal values for a common market close and withholds stale, estimated, conflicting-date or later-flow XIRRs. Closed positions use realized flows.",
+      "regression_test_ids": "financial-accuracy.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "b5836a40a6a4618873faf19ebe4fcea3f94121b3",
+      "dependencies": "PM-001 session and date policy.",
+      "acceptance_criteria": "A stale input never produces an unlabeled current-date XIRR. A complete 365-day ₹1,000 to ₹1,100 case reports 10%.",
+      "current_status": "Verified",
+      "remaining_blockers": "The quote-date XIRR is available only with compatible date coverage."
+    },
+    {
+      "issue_id": "REM-003",
+      "original_audit_finding_id": "PM-003",
+      "phase": 2,
+      "severity": "P1",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/controller.js"
+      ],
+      "root_cause": "Only quantity-bearing buy/sell transactions enter the ledger. There is no income event in fifoLedger.",
+      "reproduction_evidence": "Synthetic line-level fixture returns one buy. js/engines/ledger.mjs:10 accepts only buy/sell, and recognized values reconcile without the ₹50.",
+      "proposed_fix": "Detect unsupported income rows in import review first. Design a backward-compatible income accounting policy only after the gap is approved.",
+      "implemented_fix": "Recognized distribution and reinvestment rows block confirmation before incomplete returns can be imported. Legitimate IDCW-plan purchases still pass.",
+      "regression_test_ids": "cas-income-reversals.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "d329b07f8b2d0f9a278965091ec295661823b94b",
+      "dependencies": "Representative statements and accounting definitions for payout versus reinvestment.",
+      "acceptance_criteria": "The synthetic payout either contributes exactly ₹50 once or produces an explicit unresolved-income warning before commit.",
+      "current_status": "Verified",
+      "remaining_blockers": "No dividend ledger event was introduced. Unsupported statements require review."
+    },
+    {
+      "issue_id": "REM-004",
+      "original_audit_finding_id": "PM-004",
+      "phase": 2,
+      "severity": "P1",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/controller.js"
+      ],
+      "root_cause": "Line-based parser lacks a stable reversal link in the selected branch.",
+      "reproduction_evidence": "Source uses lastIndexOf on equal-unit prior buys and lacks an explicit reference check. Production registrar layout and interpretation were not verified.",
+      "proposed_fix": "Reconcile reversals using registrar identifiers when available and surface ambiguity before import.",
+      "implemented_fix": "Removed equal-unit reversal guessing. Recognized reversal/rejection rows require review and retain both lot candidates.",
+      "regression_test_ids": "cas-income-reversals.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "4b630c58291957196d55bc9abbcd323081b1a30a",
+      "dependencies": "Redacted registrar reference fixture.",
+      "acceptance_criteria": "Every ambiguous pair is blocked or reviewed. Importing an authoritative reversal twice makes no second change.",
+      "current_status": "Blocked",
+      "remaining_blockers": "Need representative registrar documents and stable reversal identifiers to validate automatic matching."
+    },
+    {
+      "issue_id": "REM-005",
+      "original_audit_finding_id": "PM-005",
+      "phase": 3,
+      "severity": "P1",
+      "repository": "MutualFundDataHub",
+      "affected_source_files": [
+        "scripts/build_api.py"
+      ],
+      "root_cause": "Published coverage reflects a partial live catalog and adapter-specific extraction, with varying periods and fields.",
+      "reproduction_evidence": "86 extracted document entries, 8 unavailable in replay, 6 historical entries, 7,290 factsheet codes and 8,753 expense codes. See DATA_INTEGRITY.",
+      "proposed_fix": "Maintain coverage and applicability measurements in DataHub and improve only authorized upstream extraction.",
+      "implemented_fix": "Reviewed the published coverage breakdown and contract. No upstream source data was manufactured or republished.",
+      "regression_test_ids": "Audit DataHub suites and coverage census",
+      "test_execution_results": "No remediation run because dependent evidence or authorization is missing.",
+      "commit_sha": null,
+      "dependencies": "Official source access and validated applicability denominators.",
+      "acceptance_criteria": "Report coverage per AMC, document, scheme family and applicable field with explicit unknowns and stale records.",
+      "current_status": "Blocked",
+      "remaining_blockers": "Authorized holdings endpoint publishes zero scheme codes. Additional AMC documents, applicable field denominators and redistribution rights require upstream/provider access."
+    },
+    {
+      "issue_id": "REM-006",
+      "original_audit_finding_id": "PM-006",
+      "phase": 3,
+      "severity": "P1",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/fund-analysis.js"
+      ],
+      "root_cause": "Adapter validates envelope and identity but maps the current display model from metrics and benchmark text.",
+      "reproduction_evidence": "Published sample contains fieldQuality, conflictingMetrics, metricSources, metricPages and benchmarkStatus. The display assignment stores metrics and benchmark name without these fields.",
+      "proposed_fix": "Preserve field provenance and explicit status in a versioned adapter, with conservative handling for legacy responses.",
+      "implemented_fix": "Keeps field quality, conflict and source metadata, excludes fields flagged unvalidated, and withholds conflicting benchmarks.",
+      "regression_test_ids": "fund-requests.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "c9e68e947292b4e4f8a9b9a337c6506507f4e675",
+      "dependencies": "DataHub schema and documented status vocabulary.",
+      "acceptance_criteria": "Use verified fields and withhold conflicting benchmarks. Preserve the producer’s status and provenance in the local projection, including unsupported and not applicable fields.",
+      "current_status": "Verified",
+      "remaining_blockers": "Legacy responses without quality metadata are labeled accordingly."
+    },
+    {
+      "issue_id": "REM-007",
+      "original_audit_finding_id": "PM-007",
+      "phase": 4,
+      "severity": "P1",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/services/providers/disclosures.mjs",
+        "js/analytics.js"
+      ],
+      "root_cause": "Fallback normalization drops plan and option terms and relabels provider records.",
+      "reproduction_evidence": "Independent Node probe returns the Direct Growth record.",
+      "proposed_fix": "Use the published DataHub code/ISIN contract. If variants share disclosures, require explicit upstream equivalence metadata.",
+      "implemented_fix": "Rejects mismatched cached provider plans and consumes DataHub holdings with exact normalized identity and optional code compatibility, retaining exact bundled fallback.",
+      "regression_test_ids": "disclosure-contract.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "f2278b317433bea8e8f0000fdd1ca65ae937841a",
+      "dependencies": "DataHub documented identity and holdings coverage.",
+      "acceptance_criteria": "The cross-plan fixture is rejected unless an explicit equivalence mapping exists.",
+      "current_status": "Verified",
+      "remaining_blockers": "DataHub currently has no authorized holdings coverage. Some renamed funds require official manual disclosures."
+    },
+    {
+      "issue_id": "REM-008",
+      "original_audit_finding_id": "PM-008",
+      "phase": 4,
+      "severity": "P2",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/fund-analysis.js"
+      ],
+      "root_cause": "Per-fund series are pooled into one shared category reference, and official benchmark plumbing is incomplete.",
+      "reproduction_evidence": "Source confirms self-inclusion and constant-null branch. The existing UI labels the active reference as category average.",
+      "proposed_fix": "Document the reference or use leave-one-out for independent comparison. Remove the unreachable branch after checking retained payloads.",
+      "implemented_fix": "Names the inclusive category reference and removes unreachable official alpha/beta logic.",
+      "regression_test_ids": "fund-history.mjs / peer-ranking.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "54889ebc7dacd5f4ebb391e4c1ed7e485bd36a82",
+      "dependencies": "Agreement on category reference methodology.",
+      "acceptance_criteria": "The displayed reference and calculation agree and no UI implies official alpha/beta before benchmark data is valid.",
+      "current_status": "Verified",
+      "remaining_blockers": "Historical benchmark assignments remain limited by source coverage."
+    },
+    {
+      "issue_id": "REM-009",
+      "original_audit_finding_id": "PM-009",
+      "phase": 5,
+      "severity": "P2",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/bootstrap.mjs"
+      ],
+      "root_cause": "Partial modularization wraps a legacy ordered startup and leaves chart/holding calculations outside the domain layer.",
+      "reproduction_evidence": "12 injected scripts. analytics.js, fund-analysis.js, controller.js and performance.js are each approximately 50–68 KB before compression. Inventory records references and roles.",
+      "proposed_fix": "Extract shared policy and state boundaries incrementally. Do not consolidate different return methodologies into one formula.",
+      "implemented_fix": "Portfolio/holding XIRR shares one helper. Overview, holding and risk intervals share Modified Dietz weighting and flow boundaries. Removed the unreachable benchmark panel and its startup calls while retaining the local TRI diagnostic upload. Remaining classic script dependencies and pricing policies need parity work.",
+      "regression_test_ids": "financial-accuracy.mjs / period-capital.mjs / holding-values.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "d329b07f8b2d0f9a278965091ec295661823b94b",
+      "dependencies": "PM-001 and PM-002 definitions.",
+      "acceptance_criteria": "Each financial view names its method and imports the same relevant policy. No cross-screen duplicate policy for session gaps.",
+      "current_status": "In progress",
+      "remaining_blockers": "Remaining work requires broader calendar, pricing and risk parity checks. No blanket code removal."
+    },
+    {
+      "issue_id": "REM-010",
+      "original_audit_finding_id": "PM-010",
+      "phase": 2,
+      "severity": "P0",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/ui/events.js",
+        "js/controller.js",
+        "js/fund-analysis.js",
+        "js/core.js",
+        "js/analytics.js",
+        "js/planning.js"
+      ],
+      "root_cause": "Navigation and destructive action use cur, a name string, while FIFO groups by type and name.",
+      "reproduction_evidence": "Executed the actual delegated handler with an in-memory synthetic ledger, confirmation stub and no-op save. Selecting the shared name removed both the stock and MF rows while preserving a third, unrelated name. The canonical ledger groups by type and name.",
+      "proposed_fix": "Carry stable identity through selection, preview and commit. Preserve metadata referenced by remaining assets and use the existing checkpoint workflow.",
+      "implemented_fix": "Routes select by type and name, candidate removal and corporate actions are scoped, shared quotes survive and persistence precedes active-state assignment.",
+      "regression_test_ids": "holding-removal.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "157ec5522d05219ae67850f2f7e47ab3328a5d42",
+      "dependencies": "Backward-compatible stable identity mapping.",
+      "acceptance_criteria": "Only selected asset rows change. On persistence failure the active and saved ledgers stay intact.",
+      "current_status": "Verified",
+      "remaining_blockers": "Same-name assets show scoped transaction history without ambiguous historical charts."
+    },
+    {
+      "issue_id": "REM-011",
+      "original_audit_finding_id": "PM-011",
+      "phase": 6,
+      "severity": "P1",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/controller.js",
+        "js/vendor/pdf.min.mjs",
+        "js/vendor/pdf.worker.min.mjs"
+      ],
+      "root_cause": "Vendored binaries are maintained outside a dependency lockfile and update process.",
+      "reproduction_evidence": "CVE-2024-4367 / GHSA-wgrm-67xf-hhpq lists <=4.1.392 and first patched 4.2.67. App passes isEvalSupported:false.",
+      "proposed_fix": "Pin a currently supported matched parser and worker, retain restrictions and integrity metadata.",
+      "implemented_fix": "Replaced the identified vulnerable PDF.js build with version 6.5.438 and its matching local worker. Retained eval/XFA restrictions and used local text parsing.",
+      "regression_test_ids": "assets.mjs / encrypted synthetic CAS browser test",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "7f13ad2574f3f4db499de5ab6f100a8942a2c8a6",
+      "dependencies": "Supported official PDF.js build and redacted fixture corpus.",
+      "acceptance_criteria": "Bundled app and worker version exclude the identified advisory, a synthetic password-protected statement extracts locally, and incorrect passwords fail.",
+      "current_status": "Verified",
+      "remaining_blockers": "Coverage is synthetic. Representative encrypted registrar PDFs still need device validation."
+    },
+    {
+      "issue_id": "REM-012",
+      "original_audit_finding_id": "PM-012",
+      "phase": 6,
+      "severity": "P2",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "index.html",
+        "recovery.html",
+        "js/recovery.js"
+      ],
+      "root_cause": "Hosting/header configuration and inline code have not been migrated to an enforceable policy.",
+      "reproduction_evidence": "HTTP 200 production response, no Content-Security-Policy. Several templates use innerHTML and encode strings with esc. No confirmed untrusted execution from this review.",
+      "proposed_fix": "Inventory inline code and public endpoints, test policy in a controlled environment, then enforce it and preserve offline recovery.",
+      "implemented_fix": "Added a restrictive script policy to primary and recovery HTML and externalized the recovery script.",
+      "regression_test_ids": "assets.mjs / Chromium startup and offline navigation",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "7f13ad2574f3f4db499de5ab6f100a8942a2c8a6",
+      "dependencies": "GitHub Pages policy capabilities and audited allowlist.",
+      "acceptance_criteria": "Both entry pages enforce a same-origin script policy. Local parsing, startup, navigation and recovery tests pass.",
+      "current_status": "Verified",
+      "remaining_blockers": "Inline styling is retained for dynamic application visuals."
+    },
+    {
+      "issue_id": "REM-013",
+      "original_audit_finding_id": "PM-013",
+      "phase": 7,
+      "severity": "P1",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "sw.js",
+        "js/register-sw.js",
+        "scripts/hash-pwa-shell.mjs"
+      ],
+      "root_cause": "Cache version string is independent of the content at each requested URL. Atomic staging checks completeness without checking release identity.",
+      "reproduction_evidence": "Source accepts any successful nonopaque asset response for each shell URL. No mixed-release incident was observed.",
+      "proposed_fix": "Pin shell assets to a release manifest or content digest. Retain old shell until clients transition safely.",
+      "implemented_fix": "Pins every staged shell asset to a SHA-256 digest and defers explicit activation when another app window is open.",
+      "regression_test_ids": "pwa-integrity.mjs / pwa-upgrade.spec.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "386540bb62d52f54f18b33a2dd2117e9eb2eeab0",
+      "dependencies": "Static hosting release and cache strategy.",
+      "acceptance_criteria": "An asset from another release blocks activation. Both old and new clients continue loading their release until reload.",
+      "current_status": "Verified",
+      "remaining_blockers": "Physical installed iOS verification remains part of PM-016."
+    },
+    {
+      "issue_id": "REM-014",
+      "original_audit_finding_id": "PM-014",
+      "phase": 8,
+      "severity": "P1",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/services/providers/disclosures.mjs"
+      ],
+      "root_cause": "Fallback fetches every detail record before matching names.",
+      "reproduction_evidence": "300 requests and about 0.61 s at synthetic 5 ms delay in Node. This is a controlled test, not a production timing.",
+      "proposed_fix": "Use validated DataHub holdings snapshots or a bounded public catalog, with persistent cache and a source privacy decision.",
+      "implemented_fix": "Removed complete Aerie catalog fan-out. The client obtains one published catalog and at most one bundled fallback.",
+      "regression_test_ids": "disclosure-contract.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "d0e27c573e090b51661499d81d7604e16aad29d4",
+      "dependencies": "PM-007 identity and upstream holdings coverage.",
+      "acceptance_criteria": "One missing holding never triggers 300 detail requests. Unbounded fallback removed or replaced with one bulk response.",
+      "current_status": "Verified",
+      "remaining_blockers": "Strict matching may leave unavailable funds without overlap data."
+    },
+    {
+      "issue_id": "REM-015",
+      "original_audit_finding_id": "PM-015",
+      "phase": 8,
+      "severity": "P2",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "js/controller.js",
+        "css/app.css"
+      ],
+      "root_cause": "Rendering uses transaction side only and does not look up position lifecycle.",
+      "reproduction_evidence": "Source lacks exit status styling. Independent full-exit calculation confirms zero open positions.",
+      "proposed_fix": "Use canonical ledger position state for an accessible muted label.",
+      "implemented_fix": "Adds muted text and Exited position label to transaction rows determined from active ledger identities.",
+      "regression_test_ids": "exited-history.mjs",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "ecd81982a8a09546cbf0b3d1d8c89046ec36e545",
+      "dependencies": "Stable identifiers from PM-010.",
+      "acceptance_criteria": "Exited rows have a visible accessible state. Active valuation and overlap counts stay unchanged.",
+      "current_status": "Verified",
+      "remaining_blockers": "No active holdings are inferred from the label."
+    },
+    {
+      "issue_id": "REM-016",
+      "original_audit_finding_id": "PM-016",
+      "phase": 9,
+      "severity": "P2",
+      "repository": "PortfolioManagement",
+      "affected_source_files": [
+        "tests/browser/app.spec.mjs"
+      ],
+      "root_cause": "Cloud executor does not expose physical iOS and audited repository fixtures emphasize synthetic text/CSV.",
+      "reproduction_evidence": "README.md:29–35 lists installed iPhone checks. Test coverage section reports execution and local WebKit dependency results.",
+      "proposed_fix": "Add legally shareable synthetic or redacted two-registrar fixtures and a documented device run.",
+      "implemented_fix": "Added encrypted synthetic PDF coverage and preserved all existing browser tests.",
+      "regression_test_ids": "encrypted synthetic CAS / complete configured CI",
+      "test_execution_results": "Targeted condition exercised as recorded in Regression Results.",
+      "commit_sha": "7f13ad2574f3f4db499de5ab6f100a8942a2c8a6",
+      "dependencies": "Physical iPhone and representative redacted files.",
+      "acceptance_criteria": "One supported iPhone standalone installation and Safari session pass the same release checklist, with evidence under the exact SHA.",
+      "current_status": "Blocked",
+      "remaining_blockers": "Physical iPhone and redacted CAMS/KFintech PDFs unavailable here."
+    }
+  ]
+}

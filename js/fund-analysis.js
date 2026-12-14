@@ -54,7 +54,15 @@ function performanceChart(n,C,P){
 function fundChart(n){const C=calc(),P=fundPts(n,fp);if(fundChartMode==='comparison')return performanceChart(n,C,P);const r=chartBenchmarkReplay(n,C);if(r){const dates=[...new Set([...P.map(p=>p.d),r.start,r.end].filter(d=>d>=P[0].d&&d<=P.at(-1).d))].sort();P.splice(0,P.length,...fundPts(n,fp,dates))}const BS=r?P.map(p=>{if(p.d<r.start||p.d>r.end)return null;const u=r.path.filter(x=>x[0]<=p.d).at(-1)?.[1],v=bmAt(r.rows,p.d);return u!=null&&v>0?u*v:null}):null;P.forEach((p,i)=>{p.b=BS?BS[i]:null;p.deposit=(C.open.find(h=>h.name===n)?.flows||[]).filter(f=>f[0]<=p.d).reduce((sum,f)=>sum-f[1]*Math.pow(1.07,(dnum(p.d)-dnum(f[0]))/365.25),0)});const all=P.map(p=>p.v).filter(Number.isFinite).concat(P.map(p=>p.deposit).filter(x=>x>0),P.map(p=>p.b).filter(x=>x!=null)),mn=fp==='MAX'||!all.length?0:Math.min(...all)*.97,mx=Math.max(1,...all)*1.04,x0=dnum(P[0].d),xr=Math.max(1,dnum(P[P.length-1].d)-x0);FCH={P};
 const lines=[{pts:P.map(p=>[dnum(p.d)-x0,p.v]),color:'var(--acc)',w:3},{pts:P.map(p=>[dnum(p.d)-x0,p.deposit]),color:'var(--mut)',dash:1,w:1.5}],bp=P.map(p=>[dnum(p.d)-x0,p.b]),showBenchmark=bp.some((q,i)=>i>0&&q[1]!=null&&bp[i-1][1]!=null);if(showBenchmark)lines.push({pts:bp,color:'var(--c2)',w:2});
 return `${C.open.some(h=>h.name===n&&h.type==='mf')?chartModeControls():''}<div class='rd' id='fcr'>${fcRead(P[P.length-1])}</div>${P.some(p=>p.v===null)?'<p class="mut">Gaps indicate unavailable valuations.</p>':''}<div class='fch'>${lineChart(lines,xr,mx,0,[fd(P[0].d),fd(P[P.length-1].d)],mn)}</div><div class='per'>${PERS.map(p=>`<button data-fp='${p}' class='${p===fp?'on':''}'>${p}</button>`).join('')}</div>${showBenchmark?`<div class='key'><span><i style='background:var(--acc)'></i>Your value</span><span><i style='background:var(--c2)'></i>${esc(r.b.name)}</span><span><i class='dash'></i>7% deposit</span></div><p class='mut' style='font-size:11px'>${esc(r.note)}</p>`:C.open.some(h=>h.name===n&&h.type==='mf')?'':''}`}
-function fundSheet(n,keep){if(!keep){fundCompareMonths=60;fundPeersExpanded=true;}hn=n;cur=n;if(!keep)hq='';hlim=40;fp='MAX';const C=calc(),h=C.open.find(x=>x.name===n);if(!keep)fundChartMode=h?.type==='mf'?'comparison':'value';
+function fundSheet(n,keep,type=keep?hnType:''){if(!keep){fundCompareMonths=60;fundPeersExpanded=true;}hn=n;cur=n;if(!keep)hq='';hlim=40;fp='MAX';const C=calc(),matches=C.all.filter(x=>x.name===n);
+const h=matches.find(x=>(!type||x.type===type)&&x.units>1e-9);
+hnType=h?.type||type||'';
+const remove=h?`<button class='btn danger' data-a='delh' data-holding-name='${esc(n)}' data-holding-type='${esc(h.type)}'>Remove this holding</button>`:'';
+if(matches.length>1){
+ sheet(`<div class='hh'>${av(n)}<h3>${esc(n)}</h3></div>${h?`<p class='mut'>${h.type==='stock'?'Stock':'Mutual fund'} · ${cr(h.value)}</p>`:''}<p class='mut'>A stock and mutual fund share this name. Historical charts need a unique price history.</p><h2>Transactions</h2><div id='hl'>${histList()}</div>${remove}`);
+ return;
+}
+if(!keep)fundChartMode=h?.type==='mf'?'comparison':'value';
 if(!h){sheet(`<div class='hh'>${av(n)}<h3>${esc(n)}</h3></div><p class='mut'>This fund is no longer held.</p><h2>Transactions</h2><div id='hl'>${histList()}</div>`);return}
 const pg=chgOf(h),td=today(),first=S.tx.filter(t=>t.name===n).reduce((a,t)=>t.date<a?t.date:a,'9999-12-31'),mths=Math.max(0,Math.round((dnum(td)-dnum(first))/30.44)),held=Math.floor(mths/12)+' yr'+(Math.floor(mths/12)===1?'':'s')+(mths%12?' '+mths%12+' mo':''),R=redeemSim([n]),
 F=h.flows.reduce((s,f)=>s-f[1]*Math.pow(1.07,(dnum(td)-dnum(f[0]))/365.25),0),plans=sips().filter(x=>x.name===n&&x.type===h.type),el=elssData().find(e=>e.name===n);
@@ -70,7 +78,7 @@ ${el?`<p class='ins' style='margin-top:12px'>ELSS: ${cr(el.free)} free to redeem
 ${plans.length?`<h2>SIP</h2>${plans.map(sipCard).join('')}`:''}
 <h2>Transactions</h2><div id='hl'>${histList()}</div>
 ${h.type==='mf'?`<section aria-labelledby='fund-intelligence-heading'><h2 id='fund-intelligence-heading'>Fund Intelligence</h2><div id='bmw'>${factsheetIntelligence(n)}</div><div id='prw'>${peersBlock(n)}</div></section><div id='fund-period-comparison'>${fundPeriodComparison(n)}</div>`:''}
-<button class='btn danger' data-a='delh'>Remove this holding</button>`);bmEnsureAll();if(h.type==='mf')ensureFundPeers(n)}
+${remove}`);bmEnsureAll();if(h.type==='mf')ensureFundPeers(n)}
 function fcScrub(e){const c=e.target.closest&&e.target.closest('.fch');if(!c||!FCH)return;const sv=c.querySelector('svg'),r=sv.getBoundingClientRect(),W=320,L=56,R=8,f=Math.min(1,Math.max(0,((e.clientX-r.left)/r.width*W-L)/(W-L-R))),target=dnum(FCH.P[0].d)+f*(dnum(FCH.P.at(-1).d)-dnum(FCH.P[0].d)),p=FCH.P.reduce((best,q)=>Math.abs(dnum(q.d)-target)<Math.abs(dnum(best.d)-target)?q:best),mk=sv.querySelector('#fmk'),xx=L+f*(W-L-R);if(mk){mk.setAttribute('x1',xx);mk.setAttribute('x2',xx)}$('#fcr').innerHTML=(FCH.read||fcRead)(p)}
 document.addEventListener('pointermove',fcScrub);document.addEventListener('pointerdown',fcScrub);
 document.addEventListener('click',e=>{
@@ -156,6 +164,11 @@ const costs=expenses?'<section class="card pad">'+expenses+'</section>':'';
 if(!d.verifiedAsOf)return ''+costs+'<div class="card pad"><p class="mut">AMC factsheet unavailable for this scheme.</p></div>';
 const labels={directTER:'Direct total expense ratio',regularTER:'Regular total expense ratio',directBER:'Direct base expense ratio',regularBER:'Regular base expense ratio',aum:'AUM',averageAum:'Average AUM',equityTurnoverMultiple:'Equity turnover',grossTurnoverMultiple:'Gross exposure turnover',beta:'Beta',sharpe:'Sharpe ratio',sortino:'Sortino ratio',stddev:'Standard deviation',equityTurnover:'Equity turnover',totalTurnover:'Total turnover',riskFreeRate:'Risk-free rate',ytm:'Yield to maturity',modifiedDuration:'Modified duration',macaulayDuration:'Macaulay duration',largeCap:'Large cap',midCap:'Mid cap',smallCap:'Small cap'};const b=officialBenchmark(n);const metrics=d.metrics||{};
 const rows=Object.entries(metrics).filter(([,v])=>Number.isFinite(v?.value));
+const qualityLabels={missing:'Missing',stale:'Stale',conflicting:'Conflicting',unsupported:'Unsupported',not_applicable:'Not applicable','not-applicable':'Not applicable'};
+const quality=Object.entries(d.fieldQuality||{}).filter(([,status])=>Object.hasOwn(qualityLabels,status));
+const qualityRows=Object.entries(quality.reduce((groups,[key,status])=>{(groups[qualityLabels[status]]??=[]).push(key);return groups},{}))
+ .map(([status,fields])=>`<p class="mut"><b>${esc(status)}</b> · ${fields.map(key=>esc(labels[key]||key.replace(/([a-z])([A-Z])/g,'$1 $2'))).join(', ')}</p>`).join('');
+
 const format=v=>v.value.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+(v.unit?' '+esc(v.unit):'');
 const renderMetrics=entries=>entries.map(([key,v])=>`<div><small>${esc(labels[key]||key.replace(/([a-z])([A-Z])/g,'$1 $2'))}</small><b>${format(v)}</b></div>`).join('');
 const riskKeys=['beta','sharpe','sortino','stddev','riskFreeRate'];
@@ -177,7 +190,7 @@ const managers=Array.isArray(metrics.fundManagers)?metrics.fundManagers.map(x=>t
 return `<section class="card pad fund-facts-card">
  <details class="fund-facts-info"><summary aria-label="Fund facts source and official benchmark"><h3>Fund facts <span aria-hidden="true">ⓘ</span></h3></summary>
  <p class="mut">AMC factsheet · ${esc(fd(d.verifiedAsOf))} · MutualFundDataHub</p>
- <p><small class="mut">Official benchmark</small><br><b>${esc(b?.name||'Unavailable')}</b></p>${typeof metrics.schemeType==='string'?'<p class="mut">'+esc(metrics.schemeType)+'</p>':''}</details>
+ <p><small class="mut">Official benchmark</small><br><b>${esc(b?.name||(d.benchmarkStatus==='conflicting'?'Conflicting benchmark data':'Unavailable'))}</b></p>${qualityRows||(!d.fieldQuality?'<p class="mut">Field validation details unavailable for this snapshot.</p>':'')}${typeof metrics.schemeType==='string'?'<p class="mut">'+esc(metrics.schemeType)+'</p>':''}</details>
  ${chips.length?`<div class="fund-fact-chips">${chips.map(chip=>`<span>${esc(chip)}</span>`).join('')}</div>`:''}
  ${aum||average?`<div class="fund-aum">${aum?`<small>Assets under management</small><strong>${aum.unit==='Cr'?'₹':''}${format(aum)}</strong>`:''}${average?`<small>Average AUM ${average.unit==='Cr'?'₹':''}${format(average)}</small>`:''}</div>`:''}
  ${expenseSection}
@@ -193,7 +206,7 @@ const officialHistory=new Map(),officialHistoryErrors=new Map();
 let factsheetCatalog={},mappingBusy=false,mappingCacheLoaded=false;
 const mappingExpiry=new Map();
 const benchmarkIds={'nifty 50 tri':'nifty50','nifty 500 tri':'nifty500','nifty midcap 150 tri':'midcap150','nifty smallcap 250 tri':'smallcap250','nifty liquid index a-i':'liquid-ai'};
-function officialBenchmark(n){const code=String(S.sc?.[n]||''),isin=S.isin?.[n],d=factsheetCatalog[code];if(d&&typeof d.name==='string'&&d.name.trim()&&(!isin||d.isins?.includes(isin)))return {name:d.name,id:benchmarkIds[d.name.toLowerCase()]||null,verifiedAsOf:d.verifiedAsOf,source:d.source,provider:'AMC factsheet'};return null}
+function officialBenchmark(n){const code=String(S.sc?.[n]||''),isin=S.isin?.[n],d=factsheetCatalog[code];if(d&&(!d.benchmarkStatus||d.benchmarkStatus==='validated')&&typeof d.name==='string'&&d.name.trim()&&(!isin||d.isins?.includes(isin)))return {name:d.name,id:benchmarkIds[d.name.toLowerCase()]||null,verifiedAsOf:d.verifiedAsOf,source:d.source,provider:'AMC factsheet'};return null}
 function expenseCard(history,compact=false){
  const date=Object.keys(history||{}).sort().at(-1);
  if(!date)return '';
@@ -235,7 +248,15 @@ async function ensureBenchmarkMappings(){
     const sameFund=old&&old.isins?.some(id=>fund.isins.includes(id));
     const entry=sameFund?old:{};
     if(validFactsheet&&(!entry.verifiedAsOf||date>=entry.verifiedAsOf)){
-     Object.assign(entry,{name:latest.benchmark||null,verifiedAsOf:date,source:latest.source,metrics:latest.metrics,history:fund.snapshots});
+     const conflicts=new Set(Array.isArray(latest.conflictingMetrics)?latest.conflictingMetrics:[]);
+     const fieldQuality=latest.fieldQuality&&typeof latest.fieldQuality==='object'?{...latest.fieldQuality}:null;
+     for(const key of conflicts){if(fieldQuality)fieldQuality[key]='conflicting'}
+     const metrics=Object.fromEntries(Object.entries(latest.metrics).filter(([key])=>
+      !conflicts.has(key)&&(!Object.hasOwn(fieldQuality||{},key)||fieldQuality[key]==='validated')));
+     const benchmarkStatus=latest.benchmarkStatus;
+     Object.assign(entry,{name:!benchmarkStatus||benchmarkStatus==='validated'?latest.benchmark||null:null,
+      verifiedAsOf:date,source:latest.source,metrics,history:fund.snapshots,benchmarkStatus,
+      fieldQuality,conflictingMetrics:[...conflicts],metricSources:latest.metricSources,metricPages:latest.metricPages});
     }
     if(hasExpenses)entry.expenseHistory={...entry.expenseHistory,...expenseHistory};
     entry.isins=fund.isins;
@@ -345,8 +366,7 @@ const worker=async()=>{while(q.length){const p=q.shift(),v={n:p.schemeName,h:p.f
  }coverage[p.schemeCode]=v;done++;PRPROG=(retryCache?'Retried ':'Loaded ')+done+' of '+requested+' funds…';updatePeersUi()}};
 await Promise.all([1,2,3,4,5].map(worker));
 const idx=new Map();Object.values(res).forEach(o=>{(o.dts||[]).forEach((d,i)=>{const a=idx.get(d)||[0,0];a[0]+=o.rets[i];a[1]++;idx.set(d,a)})});const ref=new Map();idx.forEach((a,d)=>{if(a[1]>=3)ref.set(d,a[0]/a[1])});
-const bmk=null,bref=new Map();if(bmk)for(let i=1;i<bmk.d.length;i++)bref.set(bmk.d[i][0],bmk.d[i][1]/bmk.d[i-1][1]-1);
-const list={};Object.entries(res).forEach(([c,o])=>{const b=retryCache?null:betaAlpha(o,ref);if(b){o.be=b.be;o.al=b.al}if(+c===me.schemeCode&&bmk){const bb=betaAlpha(o,bref);if(bb){o.beB=bb.be;o.alB=bb.al}}delete o.rets;delete o.dts;list[c]=o});
+const list={};Object.entries(res).forEach(([c,o])=>{const b=retryCache?null:betaAlpha(o,ref);if(b){o.be=b.be;o.al=b.al}delete o.rets;delete o.dts;list[c]=o});
 if(S!==owner)throw Error('Portfolio changed; retry peer loading');PR[cat]={t:Date.now(),list:{...retryCache?.list,...list},coverage,coverageVersion:7,anchor,expected:peers.length};(S.pc=S.pc||{})[name]={cat,code:String(me.schemeCode)};save();savePR();ensureTer(name)}catch(e){PRMSG=e instanceof TypeError?NETMSG:e.name==='TimeoutError'?'Timed out reaching mfapi.in. Try again.':e.message}
 peerLoad=null;PRBUSY=false;updatePeersUi();if(cur&&cur!==name&&document.getElementById('fund-period-comparison'))ensureFundPeers(cur)}
 const medOf=(L,k)=>{const v=L.map(x=>x[k]).filter(x=>x!=null).sort((a,b)=>a-b);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null};
@@ -371,7 +391,7 @@ return `<div class='card pad fund-return-card'><div class='fund-return-heading'>
 <h4 class='fund-metric-heading'>Trailing returns</h4>${renderReturns(returnRows.slice(0,3))}
 <h4 class='fund-metric-heading'>SIP XIRR</h4>${renderReturns(returnRows.slice(3))}
 <details class='fund-risk-more'><summary>3-year risk measures</summary><div class='kv fund-metric-boxes fund-tinted-boxes'>${item('Volatility','sd','%')}${item('Max drawdown','md','%')}${item('Sharpe ratio','sh','')}${item('Sortino ratio','so','')}${item('Beta','be','')}${item('Alpha','al','%')}</div>
-<p class='mut' style='margin-top:12px'>Category figures are medians. Sharpe and Sortino use a 6.5% risk-free rate. Beta and alpha compare with the category average${m.beB!=null?'; against your benchmark, beta is '+m.beB.toFixed(2)+' and alpha '+fm(m.alB,'%'):''}.</p></details>
+<p class='mut' style='margin-top:12px'>Category figures are medians. Sharpe and Sortino use a 6.5% risk-free rate. Beta and alpha compare with the available category average, which includes this fund.</p></details>
 </div>`;}
 document.addEventListener('click',e=>{
  if(!cur)return;

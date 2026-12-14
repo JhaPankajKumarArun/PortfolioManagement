@@ -1,3 +1,4 @@
+import {today} from '../core/format.mjs';
 import {resolvePrice} from './valuation.mjs';
 import {fifoLedger} from './ledger.mjs';
 function xirr(f){
@@ -37,6 +38,15 @@ function xirr(f){
  const candidates=[];let l=lo,left=value(l);for(let i=1;i<=2048;i++){let r=lo+(hi-lo)*i/2048,right=value(r);if(Math.sign(left.sum)!==Math.sign(right.sum)){let a=l,b=r;for(let j=0;j<80;j++){const m=(a+b)/2;if(Math.sign(value(m).sum)===Math.sign(left.sum))a=m;else b=m}const z=(a+b)/2,v=value(z);if(Math.abs(v.sum)<=1e-10*v.abs)candidates.push(z)}l=r;left=right}
  return candidates.length===1?Math.expm1(candidates[0])*100:null;
 }
+function portfolioXirr(holdings){
+ if(holdings.some(h=>h.unmatched>1e-9||h.rejectedActions?.length||h.rejectedTransactions?.length))return null;
+ const open=holdings.filter(h=>h.units>1e-9);
+ const flows=holdings.flatMap(h=>h.flows);
+ if(!open.length)return xirr(flows);
+ const date=open[0].valuation.date;
+ if(!date||open.some(h=>h.valuation.status!=='market'||h.valuation.date!==date)||flows.some(([day])=>day>date))return null;
+ return xirr([...flows,[date,open.reduce((total,h)=>total+h.value,0)]]);
+}
 function calculatePortfolio(S,asOf){
 const tradeIndex=new Map();
 const acceptedLedger=fifoLedger(S.tx,asOf,S.corporateActions??[]);
@@ -45,11 +55,10 @@ for(const [i,t] of S.tx.entries()){if(!t||rejectedRows.has(i+1))continue;const k
 // Legacy market caches are keyed by display name, not asset identity.
 const typesByName=new Map();
 for(const t of S.tx){if(!t)continue;if(!typesByName.has(t.name))typesByName.set(t.name,new Set());typesByName.get(t.name).add(t.type);}
-const all=acceptedLedger.map(h=>{h.L=h.lots;const actions=(S.corporateActions??[]).filter(a=>a.name===h.name&&a.type===h.type&&a.date<=asOf);const cutoff=actions.reduce((d,a)=>a.date>d?a.date:d,'');const trades=(tradeIndex.get(JSON.stringify([h.type,h.name]))||[]).filter(([d])=>d>=cutoff);const unambiguous=typesByName.get(h.name)?.size===1;h.valuation=resolvePrice(asOf,[{rows:trades,source:'transaction',estimated:true},{rows:unambiguous?[[S.pxd?.[h.name]>=cutoff?S.pxd?.[h.name]:null,S.px?.[h.name]]]:[],source:'cached market'}]);if(!cutoff&&unambiguous&&!S.pxd?.[h.name]&&Number.isFinite(S.px?.[h.name])&&S.px?.[h.name]>0&&asOf===new Date().toISOString().slice(0,10))h.valuation={price:S.px[h.name],date:null,source:'undated cache',estimated:true,age:null,status:'estimated'};h.price=h.valuation.price??h.last;if(h.valuation.price===null&&Number.isFinite(h.last)&&h.last>0)h.valuation={price:h.last,date:null,source:'ledger fallback',estimated:true,age:null,status:'estimated'};h.value=Math.max(h.units,0)*h.price;h.pl=h.value-h.cost;h.plp=h.cost>0?h.pl/h.cost*100:null;h.xirr=(h.unmatched>1e-9||h.rejectedActions?.length||h.rejectedTransactions?.length)?null:xirr(h.flows.concat([[asOf,h.value]]));return h});
+const all=acceptedLedger.map(h=>{h.L=h.lots;const actions=(S.corporateActions??[]).filter(a=>a.name===h.name&&a.type===h.type&&a.date<=asOf);const cutoff=actions.reduce((d,a)=>a.date>d?a.date:d,'');const trades=(tradeIndex.get(JSON.stringify([h.type,h.name]))||[]).filter(([d])=>d>=cutoff);const unambiguous=typesByName.get(h.name)?.size===1;h.valuation=resolvePrice(asOf,[{rows:trades,source:'transaction',estimated:true},{rows:unambiguous?[[S.pxd?.[h.name]>=cutoff?S.pxd?.[h.name]:null,S.px?.[h.name]]]:[],source:'cached market'}]);if(!cutoff&&unambiguous&&!S.pxd?.[h.name]&&Number.isFinite(S.px?.[h.name])&&S.px?.[h.name]>0&&asOf===today())h.valuation={price:S.px[h.name],date:null,source:'undated cache',estimated:true,age:null,status:'estimated'};h.price=h.valuation.price??h.last;if(h.valuation.price===null&&Number.isFinite(h.last)&&h.last>0)h.valuation={price:h.last,date:null,source:'ledger fallback',estimated:true,age:null,status:'estimated'};h.value=Math.max(h.units,0)*h.price;h.pl=h.value-h.cost;h.plp=h.cost>0?h.pl/h.cost*100:null;h.xirr=portfolioXirr([h]);return h});
 const open=all.filter(h=>h.units>1e-9),tv=open.reduce((s,h)=>s+h.value,0),tc=open.reduce((s,h)=>s+h.cost,0);
-const xirrFor=holdings=>holdings.some(h=>h.unmatched>1e-9||h.rejectedActions?.length||h.rejectedTransactions?.length)?null:xirr(holdings.flatMap(h=>h.flows).concat([[asOf,holdings.filter(h=>h.units>1e-9).reduce((sum,h)=>sum+h.value,0)]]));
-const xirrByType=Object.fromEntries(['mf','stock'].map(type=>[type,xirrFor(all.filter(h=>h.type===type))]));
+const xirrByType=Object.fromEntries(['mf','stock'].map(type=>[type,portfolioXirr(all.filter(h=>h.type===type))]));
 const realized=all.reduce((sum,h)=>sum+h.sales.reduce((n,s)=>n+s.proceeds-s.cost,0),0),netInvested=-all.flatMap(h=>h.flows).reduce((sum,f)=>sum+f[1],0),lifetimeGain=tv-netInvested;
-return{all,open,tv,tc,xirrByType,valuationQuality:{estimated:open.filter(h=>h.valuation.estimated).map(h=>h.name),stale:open.filter(h=>h.valuation.status==='stale').map(h=>h.name),missing:open.filter(h=>h.valuation.status==='missing').map(h=>h.name)},rejectedTransactions:all.flatMap(h=>h.rejectedTransactions??[]),ledgerValid:all.every(h=>h.unmatched<=1e-9&&!h.rejectedActions?.length&&!h.rejectedTransactions?.length),realized,netInvested,lifetimeGain,reconciliationDifference:lifetimeGain-realized-(tv-tc),pl:tv-tc,plp:tc>0?(tv-tc)/tc*100:null,xirr:xirrFor(all)}}
+return{all,open,tv,tc,xirrByType,valuationQuality:{estimated:open.filter(h=>h.valuation.estimated).map(h=>h.name),stale:open.filter(h=>h.valuation.status==='stale').map(h=>h.name),missing:open.filter(h=>h.valuation.status==='missing').map(h=>h.name)},rejectedTransactions:all.flatMap(h=>h.rejectedTransactions??[]),ledgerValid:all.every(h=>h.unmatched<=1e-9&&!h.rejectedActions?.length&&!h.rejectedTransactions?.length),realized,netInvested,lifetimeGain,reconciliationDifference:lifetimeGain-realized-(tv-tc),pl:tv-tc,plp:tc>0?(tv-tc)/tc*100:null,xirr:portfolioXirr(all)}}
 
 export { xirr, calculatePortfolio };

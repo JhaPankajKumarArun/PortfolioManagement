@@ -16,7 +16,7 @@ const ctx={S:{sc:{A:'123',B:'124',C:'125',D:'123',E:'../bad'}},calc:()=>({open})
   if(url.endsWith('124.json'))return {ok:false,status:404};
   const code=url.match(/(\d+)\.json$/)[1];
   return {ok:true,json:async()=>({schema:1,amfiCode:code,isins:['INF123'],latestReportingDate:code==='125'?null:'2026-10-31',
-   snapshots:{'2026-10-31':{metrics:{beta:{value:1}}}},expenseHistory:{'2026-11-30':{metrics:{directTER:{unit:'%',value:0.42}}}}})};
+   snapshots:{'2026-10-31':{benchmark:'NIFTY 500 TRI',benchmarkStatus:'conflicting',fieldQuality:{beta:'validated',aum:'conflicting',holdings:'not_applicable'},conflictingMetrics:['aum'],metricSources:{beta:'Fixture document'},metrics:{beta:{value:1},aum:{value:1234}}}},expenseHistory:{'2026-11-30':{metrics:{directTER:{unit:'%',value:0.42}}}}})};
  }};
 vm.runInNewContext(source.slice(start,end),ctx);
 await ctx.ensureBenchmarkMappings();
@@ -27,3 +27,9 @@ assert.equal(saved['123'].metrics.beta.value,1);
 assert.equal(saved['124'].verifiedAsOf,'2026-08-31');
 assert.match(ctx.expenseCard(saved['125'].expenseHistory),/0.42%/);
 assert.equal(saved['125'].verifiedAsOf,undefined);
+
+assert.equal(saved['123'].name,null);
+assert.equal(saved['123'].benchmarkStatus,'conflicting');
+assert.equal(saved['123'].metrics.aum,undefined);
+assert.equal(saved['123'].fieldQuality.holdings,'not_applicable');
+assert.equal(saved['123'].metricSources.beta,'Fixture document');

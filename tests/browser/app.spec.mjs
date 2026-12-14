@@ -361,3 +361,34 @@ test('fund performance chart compares growth and switches to holding value on mo
  await expect(page.getByRole('button',{name:'Holding value',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#fcr')).toContainText('Invested');
 });
+
+test('encrypted synthetic CAS parses locally and rejects a wrong password',async({page})=>{
+ await seed(page);
+ await page.goto(base);
+ await expect(page.locator('.overview-hero')).toBeVisible();
+ const parsed=await page.evaluate(async()=>{
+  const fixture=await fetch('./tests/fixtures/synthetic-cas.pdf').then(r=>r.arrayBuffer());
+  let rejected=false;
+  try{await pdfText(fixture.slice(0),'wrong-password')}catch(error){rejected=error.name==='PasswordException'}
+  const lines=await pdfText(fixture,'synthetic-test');
+  const preview=casParse(lines);
+  return {rejected,lines,fresh:preview.fresh,unresolved:preview.unresolved};
+ });
+ expect(parsed.rejected).toBe(true);
+ expect(parsed.lines).toContain('01-Jan-2026 Purchase 1000 10 100 10');
+ expect(parsed.unresolved).toEqual([]);
+ expect(parsed.fresh).toMatchObject([{type:'mf',side:'buy',date:'2026-01-01',folio:'0001',units:10,price:100}]);
+});
+
+test('benchmark verification still imports local index observations',async({page})=>{
+ await seed(page);
+ await page.goto(base);
+ await nav(page,'data','Data management','more');
+ const audit=page.locator('[data-group="benchmark-verification"]');
+ await audit.locator('summary').click();
+ await audit.locator('[data-india-bm="nifty50"]').setInputFiles({
+  name:'synthetic-tri.csv',mimeType:'text/csv',buffer:Buffer.from('Date,Close\n2025-01-02,100\n2025-01-03,110\n')
+ });
+ await expect(audit.locator('#benchmark-diagnostics')).toContainText('User-imported official CSV');
+ await expect(audit.locator('#benchmark-diagnostics')).toContainText('110.0000');
+});

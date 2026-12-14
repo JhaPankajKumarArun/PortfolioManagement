@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {publicDisclosures} from '../js/services/providers/disclosures.mjs';
+const date=new Date().toISOString().slice(0,10);
+const raw={code:'123',scheme:'Synthetic Direct Growth',date,source:'Fixture',holdings:[{isin:'INE040A01034',name:'Synthetic Equity',weight:25}]};
+const calls=[];
+const fake=async url=>{calls.push(url);return {ok:true,json:async()=>({schema:1,rows:[raw]})}};
+const unmatched=await publicDisclosures(['Synthetic Regular Growth'],fake);
+assert.deepEqual(unmatched.rows,[]);
+assert.ok(calls.length<=2);
+assert.ok(calls[0].includes('/MutualFundDataHub/api/v1/holdings/catalog.json'));
+calls.length=0;
+const exact=await publicDisclosures(['Synthetic Direct Growth'],fake);
+assert.equal(exact.rows.length,1);
+assert.equal(exact.rows[0].holdings[0].weight,25);
+assert.equal(calls.length,1);

@@ -1,3 +1,4 @@
+import {summarizePeriodFlows} from '../js/engines/performance.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
@@ -32,7 +33,7 @@ assert.equal(point().c,10000);
 
 const {dailyHoldingAggregate,holdingInvestorChange,dailyHoldingMarkup}=runInNewContext(
  section('analytics','function holdingPeriodChange','function holdingSummaryHero')+
- '({dailyHoldingAggregate,holdingInvestorChange,dailyHoldingMarkup})',{...context,pc:x=>x+'%',holdingPeriods:['1D']});
+ '({dailyHoldingAggregate,holdingInvestorChange,dailyHoldingMarkup})',{...context,financialFeatures:{summarizePeriodFlows},pc:x=>x+'%',fd:x=>x,holdingPeriods:['1D']});
 S.tx=[buy,{...buy,name:'B'}];
 S.pxd.B=end;
 S.px={QA:55,B:120};
@@ -100,3 +101,16 @@ const verified=weekendPoints('QA','1M',[openDate,closeDate],true);
 assert.equal(((verified[1].v/verified[0].v-1)*100).toFixed(2),'2.36');
 context.NH.QA.d[0][0]='2026-09-01';
 assert.equal(weekendPoints('QA','1M',[openDate,closeDate],true)[0].v,null);
+
+// A five-day gap that is identical across holdings still is not a daily return.
+S.tx=[buy];
+S.pxd={QA:end};
+S.px={QA:55};
+S.corporateActions=[];
+context.PWH.QA=[['2025-12-07',50],[end,55]];
+assert.doesNotMatch(dailyHoldingMarkup(calc().open),/day-change-label">1 day change/);
+assert.match(dailyHoldingMarkup(calc().open),/Latest published changes/);
+// Friday to Monday is one ordinary weekday session.
+S.pxd.QA='2025-12-15';
+context.PWH.QA=[['2025-12-12',50],['2025-12-15',55]];
+assert.match(dailyHoldingMarkup(calculatePortfolio(S,S.pxd.QA).open),/day-change-label">1 day change/);

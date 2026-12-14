@@ -6,8 +6,10 @@ export function equityIdentifier(h){
  let sum=0;for(let i=digits.length-1,j=0;i>=0;i--,j++){const n=Number(digits[i])*(j%2?2:1);sum+=n>9?n-9:n}
  return sum%10===0;
 }
+export const disclosureSchemeKey=name=>String(name??'').trim().replace(/\s+/g,' ').toLowerCase();
 export function validateDisclosure(d,asOf){
  if(!d||typeof d.scheme!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||!Number.isFinite(Date.parse(d.date))||new Date(d.date).toISOString().slice(0,10)!==d.date||d.date>asOf||typeof d.source!=='string'||!d.source.trim()||!Array.isArray(d.holdings) )return false;
+ if(d.providerScheme&&disclosureSchemeKey(d.providerScheme)!==disclosureSchemeKey(d.scheme))return false;
  if(!d.holdings.length)return d.equityStatus==='verified-zero';
  if(d.equityStatus==='verified-zero')return false;
  const seen=new Set();let sum=0;

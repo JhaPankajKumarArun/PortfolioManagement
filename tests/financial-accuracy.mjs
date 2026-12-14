@@ -285,3 +285,32 @@ const debtBase=historicalRealized(historicalDebt);
 const debtAdjusted=historicalRealized({...historicalDebt,taxBasisAdjustments:[{lotKey:historicalKey(debtBase[0]),kind:'indexation',verified:true,source:'Synthetic CII fixture',buyCII:200,sellCII:300}]});
 assert.equal(debtAdjusted[0].gain,60000);assert.equal(debtAdjusted[0].taxableGain,10000);
 assert.equal(historicalTax(debtAdjusted,'2024-25',30).tax,2080);
+
+// The same ₹1,000 to ₹1,100 cash flows must not be stretched to a stale valuation date.
+{
+ const tx=[{name:'XIRR fixture',type:'mf',side:'buy',date:'2024-01-01',units:10,price:100}];
+ const state={tx,px:{'XIRR fixture':110},pxd:{'XIRR fixture':'2024-12-31'}};
+ const fresh=calculatePortfolio(state,'2024-12-31');
+ assert.ok(Math.abs(fresh.xirr-10)<1e-8);
+ const stale=calculatePortfolio(state,'2025-12-31');
+ assert.equal(stale.tv,1100);
+ assert.equal(stale.open[0].xirr,null);
+ assert.equal(stale.xirr,null);
+ const mixed=calculatePortfolio({...state,
+  tx:[...tx,{...tx[0],name:'Second'}],
+  px:{...state.px,Second:120},
+  pxd:{...state.pxd,Second:'2024-12-30'}
+ },'2024-12-31');
+ assert.ok(mixed.open.every(h=>Number.isFinite(h.xirr)));
+ assert.equal(mixed.xirr,null);
+}
+
+// Moving cash on the opening day is part of opening value. Only in-window
+// flows alter invested capital, and a closing-day withdrawal has zero weight.
+{
+ const {summarizePeriodFlows}=await import('../js/engines/performance.mjs');
+ const result=summarizePeriodFlows([
+  ['2024-01-01',-1000],['2024-01-16',-500],['2024-01-31',100],['2024-02-01',-250]
+ ],'2024-01-01','2024-01-31',d=>Date.parse(d)/86400000);
+ assert.deepEqual(result,{net:400,weighted:250,moneyIn:500,moneyOut:100,hasFlow:true});
+}
