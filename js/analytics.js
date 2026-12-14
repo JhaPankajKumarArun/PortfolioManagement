@@ -48,7 +48,7 @@ async function refreshOverlap(force=false){
  const {validateDisclosure,overlapAnalysis}=await import('./engines/overlap.mjs');
  const names=calc().open.filter(h=>h.type==='mf').map(h=>h.name);
  if(!names.length)return;
- const p=await publicDisclosures(names);
+ const p=await publicDisclosures(names.map(name=>({name,code:S.sc?.[name]})));
  let rows=JSON.parse(localStorage.getItem(overlapKey)||'[]'),count=0;
  for(const d of p.rows){if(!validateDisclosure(d,today())||!calc().open.some(h=>h.type==='mf'&&h.name===d.scheme)||rows.some(x=>x.scheme===d.scheme&&x.date>d.date))continue;rows=rows.filter(x=>x.scheme!==d.scheme).concat(d);count++}
  localStorage.setItem(overlapKey,JSON.stringify(rows));if(!p.failures&&count===names.length&&names.every(n=>rows.some(x=>x.scheme===n&&Date.now()-Date.parse(x.date)<=45*864e5)))localStorage.setItem('overlap-refresh-at',String(Date.now()));
