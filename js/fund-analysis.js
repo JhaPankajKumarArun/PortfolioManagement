@@ -366,8 +366,7 @@ const worker=async()=>{while(q.length){const p=q.shift(),v={n:p.schemeName,h:p.f
  }coverage[p.schemeCode]=v;done++;PRPROG=(retryCache?'Retried ':'Loaded ')+done+' of '+requested+' funds…';updatePeersUi()}};
 await Promise.all([1,2,3,4,5].map(worker));
 const idx=new Map();Object.values(res).forEach(o=>{(o.dts||[]).forEach((d,i)=>{const a=idx.get(d)||[0,0];a[0]+=o.rets[i];a[1]++;idx.set(d,a)})});const ref=new Map();idx.forEach((a,d)=>{if(a[1]>=3)ref.set(d,a[0]/a[1])});
-const bmk=null,bref=new Map();if(bmk)for(let i=1;i<bmk.d.length;i++)bref.set(bmk.d[i][0],bmk.d[i][1]/bmk.d[i-1][1]-1);
-const list={};Object.entries(res).forEach(([c,o])=>{const b=retryCache?null:betaAlpha(o,ref);if(b){o.be=b.be;o.al=b.al}if(+c===me.schemeCode&&bmk){const bb=betaAlpha(o,bref);if(bb){o.beB=bb.be;o.alB=bb.al}}delete o.rets;delete o.dts;list[c]=o});
+const list={};Object.entries(res).forEach(([c,o])=>{const b=retryCache?null:betaAlpha(o,ref);if(b){o.be=b.be;o.al=b.al}delete o.rets;delete o.dts;list[c]=o});
 if(S!==owner)throw Error('Portfolio changed; retry peer loading');PR[cat]={t:Date.now(),list:{...retryCache?.list,...list},coverage,coverageVersion:7,anchor,expected:peers.length};(S.pc=S.pc||{})[name]={cat,code:String(me.schemeCode)};save();savePR();ensureTer(name)}catch(e){PRMSG=e instanceof TypeError?NETMSG:e.name==='TimeoutError'?'Timed out reaching mfapi.in. Try again.':e.message}
 peerLoad=null;PRBUSY=false;updatePeersUi();if(cur&&cur!==name&&document.getElementById('fund-period-comparison'))ensureFundPeers(cur)}
 const medOf=(L,k)=>{const v=L.map(x=>x[k]).filter(x=>x!=null).sort((a,b)=>a-b);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null};
@@ -392,7 +391,7 @@ return `<div class='card pad fund-return-card'><div class='fund-return-heading'>
 <h4 class='fund-metric-heading'>Trailing returns</h4>${renderReturns(returnRows.slice(0,3))}
 <h4 class='fund-metric-heading'>SIP XIRR</h4>${renderReturns(returnRows.slice(3))}
 <details class='fund-risk-more'><summary>3-year risk measures</summary><div class='kv fund-metric-boxes fund-tinted-boxes'>${item('Volatility','sd','%')}${item('Max drawdown','md','%')}${item('Sharpe ratio','sh','')}${item('Sortino ratio','so','')}${item('Beta','be','')}${item('Alpha','al','%')}</div>
-<p class='mut' style='margin-top:12px'>Category figures are medians. Sharpe and Sortino use a 6.5% risk-free rate. Beta and alpha compare with the category average${m.beB!=null?'; against your benchmark, beta is '+m.beB.toFixed(2)+' and alpha '+fm(m.alB,'%'):''}.</p></details>
+<p class='mut' style='margin-top:12px'>Category figures are medians. Sharpe and Sortino use a 6.5% risk-free rate. Beta and alpha compare with the available category average, which includes this fund.</p></details>
 </div>`;}
 document.addEventListener('click',e=>{
  if(!cur)return;
