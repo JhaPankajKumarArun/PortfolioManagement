@@ -477,3 +477,7 @@ html[data-privacy="amounts"] svg text,html[data-privacy="full"] svg text{visibil
 .fund-risk-more>summary{cursor:pointer;padding:12px 0 5px;font-size:13px;font-weight:650}
 
 .hrow-exited b,.hrow-exited>span{color:var(--mut)}
+
+.holding-activity{margin-top:10px;padding:0 12px}
+.holding-activity > summary{min-height:48px;align-content:center;font-weight:650;cursor:pointer}
+.holding-activity[open]{padding-bottom:10px}
