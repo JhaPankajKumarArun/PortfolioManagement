@@ -107,8 +107,8 @@ test('application health and concurrent portfolio change',async({page})=>{
 
 test('overview reports missing daily history independently of selected period',async({page})=>{
  await seed(page);await page.goto(base);
- const daily=page.locator('#overview-day-change');await expect(daily).toBeVisible();await expect(daily).toContainText('1 day change · History unavailable');
- await page.locator('#pfw [data-pp="1M"]').click();await expect(daily).toContainText('1 day change · History unavailable');
+ const daily=page.locator('#overview-day-change');await expect(daily).toBeVisible();await expect(daily).toContainText('1D change · Awaiting matching prices');
+ await page.locator('#pfw [data-pp="1M"]').click();await expect(daily).toContainText('1D change · Awaiting matching prices');
 });
 
 test('overview and holdings period controls preserve current valuation and local selection',async({page})=>{
