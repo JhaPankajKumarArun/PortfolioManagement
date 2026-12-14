@@ -164,5 +164,8 @@ export function redemptionEstimate(S,portfolio,date,slab,isElss,names){
  const factor=1+capitalGainRules(date).cess;
  const stTax=(after.tEqST+after.tSlab-before.tEqST-before.tSlab)*factor;
  const ltTax=(after.tEqLT+after.tOT-before.tEqLT-before.tOT)*factor;
- return {ready:true,st,lt,gain,tax,post:gain-tax,lock,stTax,ltTax};
+ return {ready:true,st,lt,gain,tax,post:gain-tax,lock,stTax,ltTax,
+  fy,exemption:after.lim,rulesReview:capitalGainRules(date,fy).requiresReview,
+  mixedRateApproximation:before.mixedRateApproximation||after.mixedRateApproximation,
+  inferredClassification:[...booked,...sales].some(l=>l.fy===fy&&l.classificationSource==='inferred')};
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v398-holding-details-layout';
+const CACHE_NAME = 'my-portfolio-pwa-v399-peer-retry-tax-context';
 const APP_SHELL = [
   './data/smallcap250-tri-2018-2020.json',
   './js/vendor/pdf.min.js',

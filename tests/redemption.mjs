@@ -17,3 +17,18 @@ S.tx.push({...buy,name:'Sold',date:'2022-01-01'},{...buy,name:'Sold',side:'sell'
 assert.equal(preview().tax,1300);
 S.tx.push({...buy,side:'sell',units:101});
 assert.equal(preview().ready,false);
+
+const transitionDate='2024-08-01';
+const transitionBuy={...buy,date:'2024-06-01'};
+const transition={
+ tx:[transitionBuy,{...transitionBuy,name:'Booked'},{...transitionBuy,name:'Booked',side:'sell',date:'2024-07-22',price:200}],
+ px:{QA:200},pxd:{QA:transitionDate}
+};
+const transitionEstimate=redemptionEstimate(transition,calculatePortfolio(transition,transitionDate),transitionDate,30,()=>false);
+assert.equal(transitionEstimate.tax,2080);
+assert.equal(transitionEstimate.mixedRateApproximation,true);
+assert.equal(transitionEstimate.fy,'2024-25');
+assert.equal(transitionEstimate.exemption,125000);
+const currentDate='2026-12-14';
+const current={tx:[buy],px:{QA:200},pxd:{QA:currentDate}};
+assert.equal(redemptionEstimate(current,calculatePortfolio(current,currentDate),currentDate,30,()=>false).rulesReview,true);

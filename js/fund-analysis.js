@@ -324,25 +324,30 @@ async function loadPeerNav(code,start,anchor){
  }
  throw failure;
 }
-async function peersLoad(name){if(PRBUSY)return;const initialOwner=S,isin=S.isin?.[name],schemeCode=String(S.sc?.[name]||'');PRMSG='';if(!isin&&!schemeCode){PRMSG='This fund has no saved ISIN. Import your CAS again so it can be matched.';updatePeersUi();return}
+async function peersLoad(name,retryFailed=false){if(PRBUSY)return;const initialOwner=S,isin=S.isin?.[name],schemeCode=String(S.sc?.[name]||'');PRMSG='';if(!isin&&!schemeCode){PRMSG='This fund has no saved ISIN. Import your CAS again so it can be matched.';updatePeersUi();return}
 PRBUSY=true;PRPROG='Finding the category…';updatePeersUi();
 try{const all=await mfJson('https://api.mfapi.in/mf/latest'),me=all.find(x=>(!schemeCode||String(x.schemeCode)===schemeCode)&&(!isin||x.isinGrowth===isin||x.isinDivReinvestment===isin));if(!me||!me.schemeCategory)throw new Error('This fund was not found on mfapi.in');
 const cat=me.schemeCategory,peers=categoryPeers(all,me);
-const owner=initialOwner;if(S!==owner)throw Error('Portfolio changed');const anchor=NH[name]?.d?.at(-1)?.[0]||today(),start=addMD(anchor,-61),res={},q=peers.slice();let done=0;
+const owner=initialOwner;if(S!==owner)throw Error('Portfolio changed');
+ const anchor=NH[name]?.d?.at(-1)?.[0]||today(),start=addMD(anchor,-61),res={};
+ const retryCache=retryFailed&&PR[cat]?.anchor===anchor?PR[cat]:null;
+ const q=retryCache?peers.filter(p=>retryCache.coverage?.[p.schemeCode]?.error):peers.slice();
+ const requested=q.length;
+ let done=0;
 let previous={};
  try{previous=JSON.parse(localStorage.getItem('portfolio-peers-v3'))??{}}catch{}
  const cached=[PR[cat],previous[cat]].filter(entry=>entry?.anchor===anchor);
- const coverage={};peerLoad={name,owner,cat,code:String(me.schemeCode),anchor,coverage,expected:peers.length};
+ const coverage={...retryCache?.coverage};peerLoad={name,owner,cat,code:String(me.schemeCode),anchor,coverage,expected:peers.length};
 const worker=async()=>{while(q.length){const p=q.shift(),v={n:p.schemeName,h:p.fundHouse||'',periods:{},sharpes:{},reasons:{}};try{const rows=await loadPeerNav(p.schemeCode,start,anchor);v.first=rows[0]?.[0];v.last=rows.at(-1)?.[0];v.nav=rows.at(-1)?.[1];for(const m of [1,3,6,12,36,60]){const st=addMD(anchor,-m);v.periods[m]=peerPeriodReturn(rows,st,anchor);if(v.periods[m]!=null)v.sharpes[m]=peerPeriodSharpe(rows,st,anchor);(v.sipPeriods||={})[m]=sipReplay(rows,anchor,m);if(v.periods[m]==null)v.reasons[m]=!rows.length?'NAV history unavailable':v.first>st?'Insufficient history':!rows.some(x=>x[0]<=anchor&&Date.parse(anchor)-Date.parse(x[0])<=3*86400000)?'Recent end-date NAV unavailable':'Starting NAV unavailable or invalid'}const o=pStats(rows);if(o)res[p.schemeCode]=Object.assign(o,{n:v.n,h:v.h,periods:v.periods})}catch(e){
  const fallback=cached.map(entry=>entry.coverage?.[p.schemeCode]).find(row=>row&&!row.error&&Object.values(row.periods??{}).some(Number.isFinite));
  if(fallback)Object.assign(v,fallback,{cached:true});
  else v.error='NAV retrieval failed';
- }coverage[p.schemeCode]=v;done++;PRPROG='Loaded '+done+' of '+peers.length+' funds…';updatePeersUi()}};
+ }coverage[p.schemeCode]=v;done++;PRPROG=(retryCache?'Retried ':'Loaded ')+done+' of '+requested+' funds…';updatePeersUi()}};
 await Promise.all([1,2,3,4,5].map(worker));
 const idx=new Map();Object.values(res).forEach(o=>{(o.dts||[]).forEach((d,i)=>{const a=idx.get(d)||[0,0];a[0]+=o.rets[i];a[1]++;idx.set(d,a)})});const ref=new Map();idx.forEach((a,d)=>{if(a[1]>=3)ref.set(d,a[0]/a[1])});
 const bmk=null,bref=new Map();if(bmk)for(let i=1;i<bmk.d.length;i++)bref.set(bmk.d[i][0],bmk.d[i][1]/bmk.d[i-1][1]-1);
-const list={};Object.entries(res).forEach(([c,o])=>{const b=betaAlpha(o,ref);if(b){o.be=b.be;o.al=b.al}if(+c===me.schemeCode&&bmk){const bb=betaAlpha(o,bref);if(bb){o.beB=bb.be;o.alB=bb.al}}delete o.rets;delete o.dts;list[c]=o});
-if(S!==owner)throw Error('Portfolio changed; retry peer loading');PR[cat]={t:Date.now(),list,coverage,coverageVersion:7,anchor,expected:peers.length};(S.pc=S.pc||{})[name]={cat,code:String(me.schemeCode)};save();savePR();ensureTer(name)}catch(e){PRMSG=e instanceof TypeError?NETMSG:e.name==='TimeoutError'?'Timed out reaching mfapi.in. Try again.':e.message}
+const list={};Object.entries(res).forEach(([c,o])=>{const b=retryCache?null:betaAlpha(o,ref);if(b){o.be=b.be;o.al=b.al}if(+c===me.schemeCode&&bmk){const bb=betaAlpha(o,bref);if(bb){o.beB=bb.be;o.alB=bb.al}}delete o.rets;delete o.dts;list[c]=o});
+if(S!==owner)throw Error('Portfolio changed; retry peer loading');PR[cat]={t:Date.now(),list:{...retryCache?.list,...list},coverage,coverageVersion:7,anchor,expected:peers.length};(S.pc=S.pc||{})[name]={cat,code:String(me.schemeCode)};save();savePR();ensureTer(name)}catch(e){PRMSG=e instanceof TypeError?NETMSG:e.name==='TimeoutError'?'Timed out reaching mfapi.in. Try again.':e.message}
 peerLoad=null;PRBUSY=false;updatePeersUi();if(cur&&cur!==name&&document.getElementById('fund-period-comparison'))ensureFundPeers(cur)}
 const medOf=(L,k)=>{const v=L.map(x=>x[k]).filter(x=>x!=null).sort((a,b)=>a-b);return v.length?(v.length%2?v[(v.length-1)/2]:(v[v.length/2-1]+v[v.length/2])/2):null};
 const fm=(v,u)=>v==null?'–':(u==='%'?v.toFixed(2)+'%':v.toFixed(2));
@@ -369,7 +374,9 @@ return `<div class='card pad fund-return-card'><div class='fund-return-heading'>
 <p class='mut' style='margin-top:12px'>Category figures are medians. Sharpe and Sortino use a 6.5% risk-free rate. Beta and alpha compare with the category average${m.beB!=null?'; against your benchmark, beta is '+m.beB.toFixed(2)+' and alpha '+fm(m.alB,'%'):''}.</p></details>
 </div>`;}
 document.addEventListener('click',e=>{
- if(!e.target.closest('[data-a="peersgo"]')||!cur)return;
+ if(!cur)return;
+ if(e.target.closest('[data-peer-retry]')){peersLoad(cur,true);return;}
+ if(!e.target.closest('[data-a="peersgo"]'))return;
  ensureTer(cur,true);
  peersLoad(cur);
 });
@@ -402,7 +409,7 @@ function selectedPeriodRate(totalReturn,months){
 }
 function fundPeriodComparison(n){const rows=NH[n]?.d||[],end=rows.at(-1)?.[0],m=fundCompareMonths,start=end?addMD(end,-m):null,b=officialBenchmark(n),official=officialRows(n),proxy=b&&benchmarkProxies.get(b.id),officialReturn=historicalBenchmarkReturn(official,start,end),proxyReturn=historicalBenchmarkReturn(proxy?.rows,start,end),useProxy=officialReturn==null&&proxyReturn!=null,br=useProxy?proxy.rows:official,r=start?periodReturn(rows,start,end):null,rb=useProxy?proxyReturn:officialReturn,years=start?(Date.parse(end)-Date.parse(start))/31536000000:0,rate=v=>selectedPeriodRate(v,m),sip=fundInvestmentMode==='sip',amount=fundInvestmentAmounts[fundInvestmentMode],base=amount*(sip?m:1);
 const peer=periodPeerData(n,end,m,r,rb,useProxy?proxy.name+' (NAV proxy)':null,rb==null?null:[br.findLast(row=>row[0]<=start)?.[0],br.findLast(row=>row[0]<=end)?.[0]]),p=S.pc?.[n],cache=p&&PR[p.cat],sr=sip?sipReplay(rows,end,m):r,sb=sip&&rb!=null?sipReplay(br,end,m):rb,sv=sip&&end?Array.from({length:m},(_,i)=>Math.pow(1.035,(Date.parse(end)-Date.parse(addMD(end,-i-1)))/31536000000)).reduce((a,b)=>a+b,0)/m-1:years?Math.pow(1.035,years)-1:null,peers=sip&&cache?.anchor===end?Object.entries(cache.coverage||{}).filter(([code])=>code!==String(p.code)).map(([,v])=>v.sipPeriods?.[m]).filter(Number.isFinite):[],avg=sip?(sr!=null&&peers.length? (peers.reduce((a,b)=>a+b,0)+sr)/(peers.length+1):null):peer.avg,displayRate=v=>sip?v*100:rate(v),items=[{name:'This fund',v:sr},{name:'Category avg',v:avg},{name:'Savings (illustrative)',v:end?sv:null},{name:useProxy?proxy.name+' (NAV proxy)':b?.name||'Official benchmark',v:sb}],max=Math.max(base,...items.filter(x=>x.v!=null).map(x=>base*(1+x.v)));
-return `<h2>Historical fund performance</h2><div class='card pad'><p><b>What if you had invested?</b></p><div class='per'><button data-invest-mode='lump' class='${sip?'':'on'}'>Lump sum</button><button data-invest-mode='sip' class='${sip?'on':''}'>Monthly SIP</button></div><label>${sip?'Monthly SIP amount':'Investment amount'} (₹)<input type='number' min='1' max='100000000' step='1' inputmode='numeric' data-invest-amount value='${amount}'></label><div class='per'>${[1,3,6,12,36,60].map(x=>`<button data-fund-compare-months='${x}' class='${x===m?'on':''}'>${x<12?x+'M':x/12+'Y'}</button>`).join('')}</div><p class='mut'>${sip?'Monthly SIP · '+m+' instalments':'Lump sum'} · ${start?fd(start)+' – '+fd(end):'NAV history unavailable'}</p><h2 style='font-size:26px;margin:12px 0'>${cr(base)} → ${sr==null?'N/A':cr(base*(1+sr))}</h2><p class='${sr==null?'mut':cls(sr)}'>${sr==null?'':cr(base*sr)+' profit/loss · '+pc(sr*100)+' absolute return'}</p><div style='display:grid;gap:16px;margin:20px 0'>${items.map((x,i)=>`<div style='display:grid;grid-template-columns:minmax(75px,1fr) minmax(45px,1.3fr) 76px;gap:8px;align-items:center'><b style='font-size:12px;overflow-wrap:anywhere'>${esc(x.name)}</b><div style='height:22px;border-radius:6px;${x.v==null?'border:1px dashed var(--line)':''}'><div style='height:100%;border-radius:6px;width:${x.v==null?0:Math.max(0,base*(1+x.v)/max*100)}%;background:var(--acc);opacity:${i===0?1:i===1?.48:.28}'></div></div><div style='text-align:right'><b>${x.v==null?'N/A':cr(base*(1+x.v))}</b><br><small class='mut'>${x.v==null?'':pc(displayRate(x.v))}</small></div></div>`).join('')}</div><p class='mut'>${sip?'SIP: absolute return; monthly purchases use NAV on or before scheduled date. Peer ranking below remains lump-sum return.':m>=12?'Annualized CAGR':'Absolute return'} · Savings assumes 3.5% p.a. before tax. The current benchmark is used over the selected period. Earlier benchmark assignments may differ.  ${useProxy?'Index fund NAV proxy includes expenses and tracking differences; not official TRI.':'No proxy used.'}</p>${sr!=null&&sb!=null?`<p class='ins'>Relative return: ${pc(displayRate(sr)-displayRate(sb)).replace('%','')} percentage points</p>`:''}</div>${periodPeerTable(n,peer,rate,m)}`}
+return `<h2>Historical fund performance</h2><div class='card pad'><p><b>What if you had invested?</b></p><div class='per'><button data-invest-mode='lump' class='${sip?'':'on'}'>Lump sum</button><button data-invest-mode='sip' class='${sip?'on':''}'>Monthly SIP</button></div><label>${sip?'Monthly SIP amount':'Investment amount'} (₹)<input type='number' min='1' max='100000000' step='1' inputmode='numeric' data-invest-amount value='${amount}'></label><div class='per'>${[1,3,6,12,36,60].map(x=>`<button data-fund-compare-months='${x}' class='${x===m?'on':''}'>${x<12?x+'M':x/12+'Y'}</button>`).join('')}</div><p class='mut'>${sip?'Monthly SIP · '+m+' instalments':'Lump sum'} · ${start?fd(start)+' – '+fd(end):'NAV history unavailable'}</p><h2 style='font-size:26px;margin:12px 0'>${cr(base)} → ${sr==null?'N/A':cr(base*(1+sr))}</h2><p class='${sr==null?'mut':cls(sr)}'>${sr==null?'':cr(base*sr)+' profit/loss · '+pc(sr*100)+' absolute return'}</p><div style='display:grid;gap:16px;margin:20px 0'>${items.map((x,i)=>`<div style='display:grid;grid-template-columns:minmax(75px,1fr) minmax(45px,1.3fr) 76px;gap:8px;align-items:center'><b style='font-size:12px;overflow-wrap:anywhere'>${esc(x.name)}</b><div style='height:22px;border-radius:6px;${x.v==null?'border:1px dashed var(--line)':''}'><div style='height:100%;border-radius:6px;width:${x.v==null?0:Math.max(0,base*(1+x.v)/max*100)}%;background:var(--acc);opacity:${i===0?1:i===1?.48:.28}'></div></div><div style='text-align:right'><b>${x.v==null?'N/A':cr(base*(1+x.v))}</b><br><small class='mut'>${x.v==null?'':pc(displayRate(x.v))}</small></div></div>`).join('')}</div><p class='mut'>${sip?'SIP: absolute return; monthly purchases use NAV on or before scheduled date.':m>=12?'Annualized CAGR':'Absolute return'} · Savings assumes 3.5% p.a. before tax. The current benchmark is used over the selected period. Earlier benchmark assignments may differ.  ${useProxy?'Index fund NAV proxy includes expenses and tracking differences; not official TRI.':'No proxy used.'}</p>${sr!=null&&sb!=null?`<p class='ins'>Relative return: ${pc(displayRate(sr)-displayRate(sb)).replace('%','')} percentage points</p>`:''}</div>${periodPeerTable(n,peer,rate,m,sip)}`}
 function updateFundPeriodComparison(){
  const w=document.getElementById('fund-period-comparison');
  if(w&&cur)w.innerHTML=fundPeriodComparison(cur);
@@ -428,7 +435,7 @@ function periodPeerData(n,end,m,r,rb,proxyName,benchmarkDates){
  const failed=valid?Object.values(cache.coverage??{}).filter(row=>row.error).length:0;
  return {rows,avg,count,valid,loading,failed,category:p?.cat};
 }
-function periodPeerTable(n,p,rate,m){
+function periodPeerTable(n,p,rate,m,sip=false){
  const funds=p.rows.filter(row=>row.code!=='benchmark');
  const visible=p.rows.filter((row)=>fundPeersExpanded||row.code==='self'||row.code==='benchmark'||funds.indexOf(row)<5);
  const period=m<12?m+'M':m/12+'Y';
@@ -440,9 +447,9 @@ function periodPeerTable(n,p,rate,m){
  return `<h2>Peer comparison</h2><div class="card pad">
   <div class="peer-comparison-header">
    <div><b>${esc(p.category?catShort(p.category):'Fund category unavailable')}</b>
-   <small class="mut">${returnLabel} · ${p.loading?'Loading funds':p.valid?p.count+' comparable funds':'Peer returns unavailable'}</small></div>
+   <small class="mut">${returnLabel}${sip?' · Lump-sum comparison':''} · ${p.loading?'Loading funds':p.valid?p.count+' comparable funds':'Peer returns unavailable'}</small></div>
    ${difference===null?(benchmark?'':'<small class="mut">Benchmark return unavailable</small>'):`<small class="mut">Vs benchmark · ${pc(difference).replace('%','')} percentage points</small>`}
-   ${PRBUSY?`<small class="mut" role="status">${esc(PRPROG)}</small>`:p.failed?`<small class="mut" role="status">Could not load ${p.failed} fund ${p.failed===1?'history':'histories'}.</small>`:''}
+   ${PRBUSY?`<small class="mut" role="status">${esc(PRPROG)}</small>`:p.failed?`<small class="mut" role="status">Could not load ${p.failed} fund ${p.failed===1?'history':'histories'}.</small><button type="button" class="btn ghost" data-peer-retry>Retry failed funds</button>`:''}
   </div>
   ${visible.length?'<div class="peer-fund-columns" aria-hidden="true"><span>Fund</span><span>Sharpe</span><span>TER</span><span>Return</span></div>':''}
   <ul class="peer-fund-list" aria-label="Peer comparison by ${returnLabel}">

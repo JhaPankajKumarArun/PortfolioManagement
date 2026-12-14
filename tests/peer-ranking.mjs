@@ -91,3 +91,28 @@ assert.equal(selectedPeriodRate(23131.67/12147.43-1,60).toFixed(2),'13.75');
 assert.equal(selectedPeriodRate(1.1668**(1826/365)-1,60).toFixed(2),'16.69');
 assert.equal(selectedPeriodRate(.08,6),8);
 assert.equal(selectedPeriodRate(null,60),null);
+
+assert.match(render(),/Retry failed funds/);
+assert.doesNotMatch(html,/Retry failed funds/);
+const renderSip=runInNewContext(source.slice(start,end)+'\n()=>periodPeerTable("Held",periodPeerData("Held","2025-01-31",60,.20,.15),v=>v*100,60,true)',context);
+assert.match(renderSip(),/5Y CAGR · Lump-sum comparison/);
+
+const retryStart=source.indexOf('async function peersLoad');
+const retryEnd=source.indexOf('const medOf=',retryStart);
+const successful=coverage.A;
+const retryCalls=[];
+const retryContext={
+ S:{sc:{Held:'B'},pc:{Held:{cat,code:'B'}}},NH:{Held:{d:[[anchor,200]]}},
+ PR:{[cat]:{anchor,coverage:{...coverage,E:{error:'NAV retrieval failed'}},list:{A:{r3:17}}}},
+ PRBUSY:false,peerLoad:null,cur:'Held',updatePeersUi(){},save(){},savePR(){},ensureTer(){},
+ mfJson:async()=>['A','B','C','D','E'].map(schemeCode=>({schemeCode,schemeCategory:cat,schemeName:schemeCode})),
+ categoryPeers:all=>all,addMD:()=> '2020-01-01',
+ loadPeerNav:async code=>{retryCalls.push(code);return [['2020-01-01',100],[anchor,200]]},
+ peerPeriodReturn:()=>1,peerPeriodSharpe:()=>.5,sipReplay:()=>.4,pStats:()=>({r3:18})
+};
+await runInNewContext(source.slice(retryStart,retryEnd)+'\npeersLoad("Held",true)',retryContext);
+assert.deepEqual(retryCalls,['E']);
+assert.equal(retryContext.PR[cat].coverage.A,successful);
+assert.equal(retryContext.PR[cat].coverage.E.periods[60],1);
+assert.equal(retryContext.PR[cat].list.A.r3,17);
+assert.equal(retryContext.PRBUSY,false);
