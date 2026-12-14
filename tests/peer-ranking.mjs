@@ -16,7 +16,8 @@ const renderThreeYears=runInNewContext(source.slice(start,end)+'\n()=>periodPeer
 assert.match(renderThreeYears(),/First Mutual Fund · Sharpe 0.50[\s\S]*3Y CAGR[\s\S]*16.00%/);
 assert.doesNotMatch(renderThreeYears(),/Sharpe 0.72/);
 assert.match(html,/Small Cap Fund/);
-assert.match(html,/3 comparable funds/);
+assert.match(html,/5Y · 3 comparable funds/);
+assert.doesNotMatch(html,/Refresh peer comparison|data-a="peersgo"/);
 const getAverage=runInNewContext(source.slice(start,end)+'\n()=>periodPeerData("Held","2025-01-31",60,.20,.15).avg',context);
 assert.ok(Math.abs(getAverage()-.18)<1e-10);
 assert.doesNotMatch(html,/#\d/);
@@ -49,7 +50,7 @@ context.PRPROG='Loaded 1 of 4 funds…';
 context.peerLoad={name:'Held',owner:context.S,cat,code:'B',anchor,expected:4,coverage:{A:coverage.A}};
 const loading=render();
 assert.match(loading,/First Fund/);
-assert.match(loading,/Loading comparable funds/);
+assert.match(loading,/Loading funds/);
 assert.doesNotMatch(loading,/Your fund · #|Refresh the comparison/);
 
 const selectStart=source.indexOf('function categoryPeers');
@@ -80,7 +81,7 @@ context.peerLoad=null;
 context.PRBUSY=false;
 context.PR={[cat]:{anchor,coverage:{...coverage,E:{n:'Offline Fund',error:'NAV retrieval failed'}}}};
 assert.match(render(),/3 comparable funds/);
-assert.match(render(),/Could not load 1 fund histories/);
+assert.match(render(),/Could not load 1 fund history/);
 
 const rateStart=source.indexOf('function selectedPeriodRate');
 const rateEnd=source.indexOf('function fundPeriodComparison',rateStart);

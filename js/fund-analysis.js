@@ -430,7 +430,7 @@ function periodPeerData(n,end,m,r,rb,proxyName,benchmarkDates){
  if(Number.isFinite(rb))rows.push({code:'benchmark',name:proxyName||officialBenchmark(n)?.name||'Official benchmark',v:rb,dates:benchmarkDates});
  rows.sort((a,b)=>b.v-a.v);
  const failed=valid?Object.values(cache.coverage??{}).filter(row=>row.error).length:0;
- return {rows,avg,count,valid,loading,failed,category:p?.cat,coverageReady:!!cache?.coverage};
+ return {rows,avg,count,valid,loading,failed,category:p?.cat};
 }
 function periodPeerTable(n,p,rate,m){
  const funds=p.rows.filter(row=>row.code!=='benchmark');
@@ -441,15 +441,12 @@ function periodPeerTable(n,p,rate,m){
  const dates=p.rows.map(row=>row.ter?.date).filter(Boolean).sort();
  const expense=row=>row.ter?row.ter.percent.toFixed(2)+'%':'—';
  return `<h2>Peer comparison</h2><div class="card pad">
-  <div style="display:flex;align-items:start;justify-content:space-between;gap:8px">
+  <div class="peer-comparison-header">
    <div><b>${esc(p.category?catShort(p.category):'Fund category unavailable')}</b>
-   <p class="mut">${p.loading?'Loading comparable funds':p.valid?p.count+' comparable funds':'Comparable peer returns unavailable'} · ${period}</p>
-   </div>
-   <button type="button" class="btn ghost" data-a="peersgo" style="width:44px;min-width:44px;padding:0" aria-label="Refresh peer comparison" ${PRBUSY?'disabled':''}>↻</button>
+   <small class="mut">${period} · ${p.loading?'Loading funds':p.valid?p.count+' comparable funds':'Peer returns unavailable'}</small></div>
+   ${difference===null?(benchmark?'':'<small class="mut">Benchmark return unavailable</small>'):`<small class="mut">Vs benchmark · ${pc(difference).replace('%','')} percentage points</small>`}
+   ${PRBUSY?`<small class="mut" role="status">${esc(PRPROG)}</small>`:p.failed?`<small class="mut" role="status">Could not load ${p.failed} fund ${p.failed===1?'history':'histories'}.</small>`:''}
   </div>
-  ${PRBUSY?`<p class="mut" role="status">${esc(PRPROG)}</p>`:p.failed?`<p class="mut" role="status">Could not load ${p.failed} fund histories. Refresh to retry.</p>`:''}
-  ${difference===null?'':`<p class="mut">Your fund vs benchmark · ${pc(difference).replace('%','')} percentage points</p>`}
-  ${benchmark?'':'<p class="mut">Benchmark return unavailable for this period.</p>'}
   <ul class="peer-fund-list" aria-label="${period} peer comparison">
    ${visible.map(row=>{
     const isBenchmark=row.code==='benchmark',isHeld=row.code==='self';
@@ -471,7 +468,6 @@ function periodPeerTable(n,p,rate,m){
   </ul>
   ${benchmark?.dates?.every(Boolean)?`<p class="mut" style="font-size:11px">Benchmark dates · ${esc(fd(benchmark.dates[0]))} – ${esc(fd(benchmark.dates[1]))}</p>`:''}
   ${funds.length>5?`<button type="button" class="btn ghost" data-fund-peer-toggle aria-expanded="${fundPeersExpanded}">${fundPeersExpanded?'Show fewer funds':'Show all '+p.count+' funds'}</button>`:''}
-  ${p.coverageReady||PRBUSY?'':'<p class="mut">Refresh the comparison to load the category list.</p>'}
   <p class="mut" style="font-size:11px">Direct Growth peers from the same category. Only funds with a comparable return for the selected period are shown. Sharpe uses the selected period and a 6.5% annual risk-free rate. The benchmark uses today’s benchmark assignment and comparable historical prices. ${dates.length?'AMFI expense ratios dated '+esc(dates[0])+(dates.at(-1)!==dates[0]?' – '+esc(dates.at(-1)):'')+'.':esc(terMessage||'Official expense ratios unavailable.')}</p>
  </div>`;
 }
