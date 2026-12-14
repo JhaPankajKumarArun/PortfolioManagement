@@ -361,6 +361,10 @@ test('fund performance chart compares growth and switches to holding value on mo
  await transactions.locator('summary').click();
  await expect(transactions.locator('.hrow')).toHaveCount(1);
  await expect(transactions.locator('.hrow')).toBeVisible();
+ await expect(transactions.getByRole('button')).toHaveCount(0);
+ await transactions.locator('.hrow').click();
+ await expect(transactions.locator('.hrow')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Edit transaction'})).toHaveCount(0);
  await transactions.locator('summary').click();
  await expect(transactions.locator('.hrow')).toBeHidden();
  await expect(intelligence.getByRole('heading',{name:'Risk & Returns'})).toBeVisible();

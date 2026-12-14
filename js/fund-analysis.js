@@ -77,7 +77,7 @@ ${el?`<p class='ins' style='margin-top:12px'>ELSS: ${cr(el.free)} free to redeem
 <label class='sw' style='margin-top:12px'><span><b>Tax saver (ELSS)</b><small>Each purchase is locked for 3 years</small></span><input type='checkbox' id='h-elss' ${isElss(n)?'checked':''}></label>
 ${h.type==='mf'?`<section aria-labelledby='fund-intelligence-heading'><h2 id='fund-intelligence-heading'>Fund Intelligence</h2><div id='bmw'>${factsheetIntelligence(n)}</div><div id='prw'>${peersBlock(n)}</div></section>`:''}
 ${plans.length?`<details class='card holding-activity'><summary>SIP</summary>${plans.map(plan=>sipCard(plan)).join('')}</details>`:''}
-<details class='card holding-activity' ${keep?'open':''}><summary>Transactions</summary><div id='hl'>${histList()}</div></details>
+<details class='card holding-activity'><summary>Transactions</summary><div id='hl'>${histList()}</div></details>
 ${h.type==='mf'?`<div id='fund-period-comparison'>${fundPeriodComparison(n)}</div>`:''}
 ${remove}`);bmEnsureAll();if(h.type==='mf')ensureFundPeers(n)}
 function fcScrub(e){const c=e.target.closest&&e.target.closest('.fch');if(!c||!FCH)return;const sv=c.querySelector('svg'),r=sv.getBoundingClientRect(),W=320,L=56,R=8,f=Math.min(1,Math.max(0,((e.clientX-r.left)/r.width*W-L)/(W-L-R))),target=dnum(FCH.P[0].d)+f*(dnum(FCH.P.at(-1).d)-dnum(FCH.P[0].d)),p=FCH.P.reduce((best,q)=>Math.abs(dnum(q.d)-target)<Math.abs(dnum(best.d)-target)?q:best),mk=sv.querySelector('#fmk'),xx=L+f*(W-L-R);if(mk){mk.setAttribute('x1',xx);mk.setAttribute('x2',xx)}$('#fcr').innerHTML=(FCH.read||fcRead)(p)}
