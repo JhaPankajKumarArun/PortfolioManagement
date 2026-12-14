@@ -5,7 +5,7 @@ const ini=n=>{const w=n.replace(/[^A-Za-z0-9 ]/g,' ').split(' ').filter(x=>x&&!S
 const av=n=>`<span class='av' style='background:${AVC[[...n].reduce((a,c)=>a+c.charCodeAt(0),0)%AVC.length]}'>${esc(ini(n))}</span>`;
 const ap=x=>pc(x).replace(/^[+−]/,'');
 const pill=(v,t)=>`<span class='pill ${v>=0?'up':'dn'}'>${v>=0?'▲':'▼'} ${t}</span>`;
-const bar=(h,tv)=>`<button class='hold' data-h='${esc(h.name)}'>${av(h.name)}<div class='hm'><b>${esc(h.name)}</b><div class='mb'><i><u style='width:${(h.value/tv*100).toFixed(2)}%'></u></i><span>${(h.value/tv*100).toFixed(2)}%</span></div></div><div class='r'><b>${cr(h.value)}</b>${pill(h.pl,ap(h.plp))}</div></button>`;
+const bar=(h,tv)=>`<button class='hold' data-h='${esc(h.name)}' data-holding-type='${esc(h.type)}'>${av(h.name)}<div class='hm'><b>${esc(h.name)}</b><div class='mb'><i><u style='width:${(h.value/tv*100).toFixed(2)}%'></u></i><span>${(h.value/tv*100).toFixed(2)}%</span></div></div><div class='r'><b>${cr(h.value)}</b>${pill(h.pl,ap(h.plp))}</div></button>`;
 const empty=()=>`<section class='empty'><div class='eic'>${IC.brief}</div><h1>Your whole portfolio, in one place</h1><p class='mut'>Import your CAS statement to see your value, returns, SIPs, tax and a projection. Everything stays on this device.</p><button class='btn' data-t='data'>Import a statement</button></section>`;
 function setPx(n,p,d,portfolio=S){const od=(portfolio.pxd||{})[n];if(od&&d<od)return;if(od&&d>od&&portfolio.px[n]>0)(portfolio.ppx=portfolio.ppx||{})[n]=[portfolio.px[n],od];portfolio.px[n]=p;(portfolio.pxd=portfolio.pxd||{})[n]=d}
 const chgOf=h=>{const q=S.ppx&&S.ppx[h.name],d=S.pxd&&S.pxd[h.name];return q&&d&&d>q[1]?{abs:(h.price-q[0])*h.units,pct:(h.price/q[0]-1)*100,since:q[1],prior:q[0]*h.units}:null};

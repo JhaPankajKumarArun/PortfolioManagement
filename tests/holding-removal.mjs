@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
+import {persistReplacement,trackPortfolioVersion,K,REPLACEMENT_KEY} from '../js/core/storage.mjs';
+const source=readFileSync(new URL('../js/ui/events.js',import.meta.url),'utf8');
+const end=source.indexOf("\ndocument.",source.indexOf("document.addEventListener('click'")+1);
+const tx=['stock','mf'].map(type=>({name:'Shared',type,side:'buy',date:'2025-01-02',price:100,units:2}));
+const state={tx,px:{Shared:110}};
+const initial=JSON.stringify(state);
+const data=new Map([[K,initial]]);
+let quota=false,saved=0,confirmed=false,handler;
+const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>{if(quota&&k===K)throw Error('quota');data.set(k,v)}};
+trackPortfolioVersion(storage);
+const context={S:state,cur:'Shared',localStorage:storage,persistReplacement,
+ document:{addEventListener:(type,fn)=>{handler=fn}},twice:()=>confirmed,save(){saved++},render(){},closeSheet(){},alert(){}};
+runInNewContext(source.slice(0,end),context);
+const remove=()=>handler({target:{closest:()=>({dataset:{a:'delh',holdingName:'Shared',holdingType:'stock'}})}});
+remove();
+assert.equal(JSON.stringify(context.S),initial);
+confirmed=true;quota=true;remove();
+assert.equal(JSON.stringify(context.S),initial);
+assert.equal(storage.getItem(K),initial);
+quota=false;remove();
+assert.deepEqual(Array.from(context.S.tx,t=>t.type),['mf']);
+assert.equal(context.S.px.Shared,110);
+assert.equal(storage.getItem(REPLACEMENT_KEY),initial);
+assert.equal(saved,0);

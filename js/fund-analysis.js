@@ -54,7 +54,15 @@ function performanceChart(n,C,P){
 function fundChart(n){const C=calc(),P=fundPts(n,fp);if(fundChartMode==='comparison')return performanceChart(n,C,P);const r=chartBenchmarkReplay(n,C);if(r){const dates=[...new Set([...P.map(p=>p.d),r.start,r.end].filter(d=>d>=P[0].d&&d<=P.at(-1).d))].sort();P.splice(0,P.length,...fundPts(n,fp,dates))}const BS=r?P.map(p=>{if(p.d<r.start||p.d>r.end)return null;const u=r.path.filter(x=>x[0]<=p.d).at(-1)?.[1],v=bmAt(r.rows,p.d);return u!=null&&v>0?u*v:null}):null;P.forEach((p,i)=>{p.b=BS?BS[i]:null;p.deposit=(C.open.find(h=>h.name===n)?.flows||[]).filter(f=>f[0]<=p.d).reduce((sum,f)=>sum-f[1]*Math.pow(1.07,(dnum(p.d)-dnum(f[0]))/365.25),0)});const all=P.map(p=>p.v).filter(Number.isFinite).concat(P.map(p=>p.deposit).filter(x=>x>0),P.map(p=>p.b).filter(x=>x!=null)),mn=fp==='MAX'||!all.length?0:Math.min(...all)*.97,mx=Math.max(1,...all)*1.04,x0=dnum(P[0].d),xr=Math.max(1,dnum(P[P.length-1].d)-x0);FCH={P};
 const lines=[{pts:P.map(p=>[dnum(p.d)-x0,p.v]),color:'var(--acc)',w:3},{pts:P.map(p=>[dnum(p.d)-x0,p.deposit]),color:'var(--mut)',dash:1,w:1.5}],bp=P.map(p=>[dnum(p.d)-x0,p.b]),showBenchmark=bp.some((q,i)=>i>0&&q[1]!=null&&bp[i-1][1]!=null);if(showBenchmark)lines.push({pts:bp,color:'var(--c2)',w:2});
 return `${C.open.some(h=>h.name===n&&h.type==='mf')?chartModeControls():''}<div class='rd' id='fcr'>${fcRead(P[P.length-1])}</div>${P.some(p=>p.v===null)?'<p class="mut">Gaps indicate unavailable valuations.</p>':''}<div class='fch'>${lineChart(lines,xr,mx,0,[fd(P[0].d),fd(P[P.length-1].d)],mn)}</div><div class='per'>${PERS.map(p=>`<button data-fp='${p}' class='${p===fp?'on':''}'>${p}</button>`).join('')}</div>${showBenchmark?`<div class='key'><span><i style='background:var(--acc)'></i>Your value</span><span><i style='background:var(--c2)'></i>${esc(r.b.name)}</span><span><i class='dash'></i>7% deposit</span></div><p class='mut' style='font-size:11px'>${esc(r.note)}</p>`:C.open.some(h=>h.name===n&&h.type==='mf')?'':''}`}
-function fundSheet(n,keep){if(!keep){fundCompareMonths=60;fundPeersExpanded=true;}hn=n;cur=n;if(!keep)hq='';hlim=40;fp='MAX';const C=calc(),h=C.open.find(x=>x.name===n);if(!keep)fundChartMode=h?.type==='mf'?'comparison':'value';
+function fundSheet(n,keep,type=keep?hnType:''){if(!keep){fundCompareMonths=60;fundPeersExpanded=true;}hn=n;cur=n;if(!keep)hq='';hlim=40;fp='MAX';const C=calc(),matches=C.all.filter(x=>x.name===n);
+const h=matches.find(x=>(!type||x.type===type)&&x.units>1e-9);
+hnType=h?.type||type||'';
+const remove=h?`<button class='btn danger' data-a='delh' data-holding-name='${esc(n)}' data-holding-type='${esc(h.type)}'>Remove this holding</button>`:'';
+if(matches.length>1){
+ sheet(`<div class='hh'>${av(n)}<h3>${esc(n)}</h3></div>${h?`<p class='mut'>${h.type==='stock'?'Stock':'Mutual fund'} · ${cr(h.value)}</p>`:''}<p class='mut'>A stock and mutual fund share this name. Historical charts need a unique price history.</p><h2>Transactions</h2><div id='hl'>${histList()}</div>${remove}`);
+ return;
+}
+if(!keep)fundChartMode=h?.type==='mf'?'comparison':'value';
 if(!h){sheet(`<div class='hh'>${av(n)}<h3>${esc(n)}</h3></div><p class='mut'>This fund is no longer held.</p><h2>Transactions</h2><div id='hl'>${histList()}</div>`);return}
 const pg=chgOf(h),td=today(),first=S.tx.filter(t=>t.name===n).reduce((a,t)=>t.date<a?t.date:a,'9999-12-31'),mths=Math.max(0,Math.round((dnum(td)-dnum(first))/30.44)),held=Math.floor(mths/12)+' yr'+(Math.floor(mths/12)===1?'':'s')+(mths%12?' '+mths%12+' mo':''),R=redeemSim([n]),
 F=h.flows.reduce((s,f)=>s-f[1]*Math.pow(1.07,(dnum(td)-dnum(f[0]))/365.25),0),plans=sips().filter(x=>x.name===n&&x.type===h.type),el=elssData().find(e=>e.name===n);
@@ -70,7 +78,7 @@ ${el?`<p class='ins' style='margin-top:12px'>ELSS: ${cr(el.free)} free to redeem
 ${plans.length?`<h2>SIP</h2>${plans.map(sipCard).join('')}`:''}
 <h2>Transactions</h2><div id='hl'>${histList()}</div>
 ${h.type==='mf'?`<section aria-labelledby='fund-intelligence-heading'><h2 id='fund-intelligence-heading'>Fund Intelligence</h2><div id='bmw'>${factsheetIntelligence(n)}</div><div id='prw'>${peersBlock(n)}</div></section><div id='fund-period-comparison'>${fundPeriodComparison(n)}</div>`:''}
-<button class='btn danger' data-a='delh'>Remove this holding</button>`);bmEnsureAll();if(h.type==='mf')ensureFundPeers(n)}
+${remove}`);bmEnsureAll();if(h.type==='mf')ensureFundPeers(n)}
 function fcScrub(e){const c=e.target.closest&&e.target.closest('.fch');if(!c||!FCH)return;const sv=c.querySelector('svg'),r=sv.getBoundingClientRect(),W=320,L=56,R=8,f=Math.min(1,Math.max(0,((e.clientX-r.left)/r.width*W-L)/(W-L-R))),target=dnum(FCH.P[0].d)+f*(dnum(FCH.P.at(-1).d)-dnum(FCH.P[0].d)),p=FCH.P.reduce((best,q)=>Math.abs(dnum(q.d)-target)<Math.abs(dnum(best.d)-target)?q:best),mk=sv.querySelector('#fmk'),xx=L+f*(W-L-R);if(mk){mk.setAttribute('x1',xx);mk.setAttribute('x2',xx)}$('#fcr').innerHTML=(FCH.read||fcRead)(p)}
 document.addEventListener('pointermove',fcScrub);document.addEventListener('pointerdown',fcScrub);
 document.addEventListener('click',e=>{
