@@ -329,6 +329,14 @@ test('fund performance chart compares growth and switches to holding value on mo
  await expect(page.locator('#fcr')).toContainText('Fund NAV');
  await expect(page.locator('#fcr')).toContainText('NIFTY 500 TRI');
  await expect(page.locator('#fcr')).toContainText('+5.00%');
+ const holdingCard=page.locator('.detail-hero');
+ const originalSummary=await holdingCard.textContent();
+ await page.locator('#fchw [data-fp="1M"]').click();
+ await expect(holdingCard).toHaveText(originalSummary);
+ await expect(page.locator('#fund-chart-return')).toContainText('Your 1M return');
+ const sections=await page.locator('#sheet h2').allTextContents();
+ const holdingSections=['Holding details','If you redeemed today','Transactions','Fund Intelligence','Historical fund performance','Peer comparison'];
+ expect(sections.filter(title=>holdingSections.includes(title))).toEqual(holdingSections);
  const intelligence=page.getByRole('region',{name:'Fund Intelligence'});
  await expect(intelligence.getByRole('heading',{name:'Risk & Returns'})).toBeVisible();
  await expect(intelligence.locator('.fund-return-row')).toHaveCount(5);

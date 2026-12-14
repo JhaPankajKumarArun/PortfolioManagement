@@ -65,19 +65,23 @@ const periodContext={
 };
 runInNewContext(src.slice(src.indexOf('function bmAt'),src.indexOf('function strictBenchmarkReplay'))+
  src.slice(periodsStart,periodsEnd)+src.slice(selectStart,src.indexOf('\n',selectStart)),periodContext);
+const fixedBenchmark=runInNewContext('chartBenchmarkValue("A",calc())',periodContext);
+nodes['#tri-hero'].innerHTML=fixedBenchmark;
 const select=value=>periodContext.click({target:{closest:()=>({dataset:{fp:value}})}});
 select('1M');
 assert.match(nodes['#fund-chart-return'].innerHTML,/Your 1M return/);
 assert.match(nodes['#tri-summary'].innerHTML,/TRI 1M return/);
 assert.match(nodes['#fund-chart-return'].innerHTML,/<b>1\.82%<\/b>/);
 assert.match(nodes['#tri-summary'].innerHTML,/<b>9\.52%<\/b>/);
-assert.match(nodes['#tri-hero'].innerHTML,/<strong>115<\/strong>.*9\.52% 1M return/);
+assert.equal(nodes['#tri-hero'].innerHTML,fixedBenchmark);
+assert.equal(runInNewContext('chartBenchmarkValue("A",calc())',periodContext),fixedBenchmark);
 const first=nodes['#tri-summary'].innerHTML;
 select('3M');
-assert.match(nodes['#fund-hero-return'].innerHTML,/3M return/);
+assert.equal(nodes['#tri-hero'].innerHTML,fixedBenchmark);
 assert.notEqual(nodes['#tri-summary'].innerHTML.match(/<b>(.*?)<\/b>/)[1],first.match(/<b>(.*?)<\/b>/)[1]);
 select('MAX');
-assert.match(nodes['#fund-chart-return'].innerHTML,/8\.00%/);
+assert.equal(nodes['#fund-chart-return'].innerHTML,'');
+assert.equal(nodes['#tri-summary'].innerHTML,'');
 
 const rebase=runInNewContext(
  src.slice(src.indexOf('function rebaseFundSeries'),src.indexOf('function performanceChart'))+'\nrebaseFundSeries');

@@ -59,16 +59,18 @@ if(!h){sheet(`<div class='hh'>${av(n)}<h3>${esc(n)}</h3></div><p class='mut'>Thi
 const pg=chgOf(h),td=today(),first=S.tx.filter(t=>t.name===n).reduce((a,t)=>t.date<a?t.date:a,'9999-12-31'),mths=Math.max(0,Math.round((dnum(td)-dnum(first))/30.44)),held=Math.floor(mths/12)+' yr'+(Math.floor(mths/12)===1?'':'s')+(mths%12?' '+mths%12+' mo':''),R=redeemSim([n]),
 F=h.flows.reduce((s,f)=>s-f[1]*Math.pow(1.07,(dnum(td)-dnum(f[0]))/365.25),0),plans=sips().filter(x=>x.name===n&&x.type===h.type),el=elssData().find(e=>e.name===n);
 sheet(`<div class='hh'>${av(n)}<div class='hm'><h3>${esc(n)}</h3><small class='mut'>${h.type==='stock'?'Price':'NAV'} ${px(h.price)}${pg?', '+(pg.abs>=0?'▲ ':'▼ ')+cr(Math.abs(pg.abs))+' ('+ap(pg.pct)+') since '+fd(pg.since):''}</small></div></div>
-<section class='hub-hero detail-hero'><span class='hub-kicker'>CURRENT HOLDING VALUE</span><h1>${cr(h.value)}</h1><p>${h.type==='stock'?'Stock':'Mutual fund'} · ${pc(h.plp)} unrealized return</p><div class='hub-metrics'><div><small>Invested capital</small><strong>${cr(h.cost)}</strong></div><div><small>Unrealized gain</small><strong class='${cls(h.pl)}'>${cr(h.pl)}</strong></div></div><div class='detail-xirr' style='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px'><div><div id='fund-hero-return'>${fundChartReturn(n,C,true)}</div></div><div id='tri-hero'>${chartBenchmarkValue(n,C)}</div></div></section>
-<div class='lgd' id='fund-chart-return'>${fundChartReturn(n,C)}</div><div class='lgd' id='tri-summary'>${chartBenchmarkSummary(n,C)}</div><div class='lgd'><div><i style='background:var(--mut)'></i>Same money at 7% a year<b>7.0%</b></div></div>
-<div class='card pad' id='fchw'>${fundChart(n)}</div><p class='ins ${h.value>=F?'':'w'}' style='margin-top:12px'>${h.value>=F?'Ahead of':'Behind'} a 7% deposit by <b>${cr(Math.abs(h.value-F))}</b>.</p>
-<h2>Holding details</h2><div class='card pad'><div class='kv'><div><small>Invested</small><b>${cr(h.cost)}</b></div><div><small>Current value</small><b>${cr(h.value)}</b></div><div><small>Invested since</small><b>${fd(first)}</b></div><div><small>Held for</small><b>${held}</b></div><div><small>Units</small><b>${(+h.units.toFixed(3)).toLocaleString('en-IN')}</b></div><div><small>Average cost per unit</small><b>${px(h.cost/h.units)}</b></div></div></div>
+<section class='hub-hero detail-hero'><span class='hub-kicker'>CURRENT HOLDING VALUE</span><h1>${cr(h.value)}</h1><p>${h.type==='stock'?'Stock':'Mutual fund'} · ${pc(h.plp)} unrealized return</p><div class='hub-metrics'><div><small>Invested capital</small><strong>${cr(h.cost)}</strong></div><div><small>Unrealized gain</small><strong class='${cls(h.pl)}'>${cr(h.pl)}</strong></div></div><div class='detail-xirr' style='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px'><div><small>Annualized XIRR</small><strong style='display:block'>${Number.isFinite(h.xirr)?pc(h.xirr):'Unavailable'}</strong></div><div id='tri-hero'>${chartBenchmarkValue(n,C)}</div></div></section>
+<div class='card pad'><div id='fchw'>${fundChart(n)}</div>
+<div class='lgd' id='fund-chart-return'>${fundChartReturn(n,C)}</div><div class='lgd' id='tri-summary'>${chartBenchmarkSummary(n,C)}</div>
+<p class='ins ${h.value>=F?'':'w'}' style='margin-top:12px'>${h.value>=F?'Ahead of':'Behind'} a 7% deposit by <b>${cr(Math.abs(h.value-F))}</b>.</p></div>
+<h2>Holding details</h2><div class='card pad'><div class='kv'><div><small>Invested since</small><b>${fd(first)}</b></div><div><small>Held for</small><b>${held}</b></div><div><small>Units</small><b>${(+h.units.toFixed(3)).toLocaleString('en-IN')}</b></div><div><small>Average cost per unit</small><b>${px(h.cost/h.units)}</b></div></div></div>
 <h2>If you redeemed today</h2><div class='card pad'>${redeemRows(R)}</div>
-${h.type==='mf'?`<section aria-labelledby='fund-intelligence-heading'><h2 id='fund-intelligence-heading'>Fund Intelligence</h2><div id='bmw'>${factsheetIntelligence(n)}</div><div id='prw'>${peersBlock(n)}</div></section><div id='fund-period-comparison'>${fundPeriodComparison(n)}</div>`:''}
-${plans.length?`<h2>SIP</h2>${plans.map(sipCard).join('')}`:''}
 ${el?`<p class='ins' style='margin-top:12px'>ELSS: ${cr(el.free)} free to redeem, ${cr(el.locked)} locked${el.next?', next unlock '+fd(el.next):''}.</p>`:''}
 <label class='sw' style='margin-top:12px'><span><b>Tax saver (ELSS)</b><small>Each purchase is locked for 3 years</small></span><input type='checkbox' id='h-elss' ${isElss(n)?'checked':''}></label>
-<h2>Transactions</h2><div id='hl'>${histList()}</div><button class='btn danger' data-a='delh'>Remove this holding</button>`);bmEnsureAll();if(h.type==='mf')ensureFundPeers(n)}
+${plans.length?`<h2>SIP</h2>${plans.map(sipCard).join('')}`:''}
+<h2>Transactions</h2><div id='hl'>${histList()}</div>
+${h.type==='mf'?`<section aria-labelledby='fund-intelligence-heading'><h2 id='fund-intelligence-heading'>Fund Intelligence</h2><div id='bmw'>${factsheetIntelligence(n)}</div><div id='prw'>${peersBlock(n)}</div></section><div id='fund-period-comparison'>${fundPeriodComparison(n)}</div>`:''}
+<button class='btn danger' data-a='delh'>Remove this holding</button>`);bmEnsureAll();if(h.type==='mf')ensureFundPeers(n)}
 function fcScrub(e){const c=e.target.closest&&e.target.closest('.fch');if(!c||!FCH)return;const sv=c.querySelector('svg'),r=sv.getBoundingClientRect(),W=320,L=56,R=8,f=Math.min(1,Math.max(0,((e.clientX-r.left)/r.width*W-L)/(W-L-R))),target=dnum(FCH.P[0].d)+f*(dnum(FCH.P.at(-1).d)-dnum(FCH.P[0].d)),p=FCH.P.reduce((best,q)=>Math.abs(dnum(q.d)-target)<Math.abs(dnum(best.d)-target)?q:best),mk=sv.querySelector('#fmk'),xx=L+f*(W-L-R);if(mk){mk.setAttribute('x1',xx);mk.setAttribute('x2',xx)}$('#fcr').innerHTML=(FCH.read||fcRead)(p)}
 document.addEventListener('pointermove',fcScrub);document.addEventListener('pointerdown',fcScrub);
 document.addEventListener('click',e=>{
@@ -98,12 +100,11 @@ function chartBenchmarkReplay(name,C){
 function chartBenchmarkValue(name,C){
  const replay=chartBenchmarkReplay(name,C);
  if(!replay)return '';
- const {bv,partial}=replay,rate=chartBenchmarkRate(name,replay);
- const label=fp==='MAX'?'XIRR':fp+(fp.endsWith('M')?' return':' XIRR');
+ const {bv,partial}=replay,rate=chartBenchmarkRate(name,replay,'MAX');
  return `<div class="holding-benchmark"><small class="holding-benchmark-name" title="${esc(replay.b.name)}">${esc(replay.b.name)}</small>
  ${partial?'<small style="display:block;opacity:.85">Partial</small>':''}
  <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;column-gap:6px">
- <strong>${cr(bv)}</strong>${Number.isFinite(rate)?`<small style="white-space:nowrap">${pc(rate)} ${label}</small>`:''}</div></div>`;
+ <strong>${cr(bv)}</strong>${Number.isFinite(rate)?`<small style="white-space:nowrap">${pc(rate)} XIRR</small>`:''}</div></div>`;
 }
 function chartPeriodReturn(events,start,end,opening,closing,annualized){
  if(!(start<end)||!Number.isFinite(opening)||opening<0||!Number.isFinite(closing)||closing<0)return null;
@@ -114,47 +115,41 @@ function chartPeriodReturn(events,start,end,opening,closing,annualized){
  const years=(Date.parse(end)-Date.parse(start))/31536000000;
  return Math.expm1(Math.log1p(x/100)*years)*100;
 }
-function fundChartReturn(name,C,hero=false){
- const h=C.open.find(row=>row.name===name);
- let rate=h?.xirr;
- if(fp!=='MAX'){
-  const points=fundPts(name,fp),first=points[0],last=points.at(-1);
-  const [opening,closing]=fundPts(name,fp,[first.d,last.d],true);
-  rate=C.ledgerValid===false?null:chartPeriodReturn(h?.flows??[],first.d,last.d,opening.v,closing.v,!fp.endsWith('M'));
- }
- const label=fp==='MAX'?(hero?'Annualized XIRR':'Your returns (XIRR)'):(hero?'':'Your ')+fp+(fp.endsWith('M')?' return':' annualized XIRR');
- const value=Number.isFinite(rate)?pc(rate):'Unavailable';
- return hero?`<small>${label}</small><strong style="display:block">${value}</strong>`:
-  `<div><i style="background:var(--acc)"></i>${label}<b>${value}</b></div>`;
+function fundChartReturn(name,C){
+ if(fp==='MAX')return '';
+ const h=C.open.find(row=>row.name===name),points=fundPts(name,fp),first=points[0],last=points.at(-1);
+ const [opening,closing]=fundPts(name,fp,[first.d,last.d],true);
+ const rate=C.ledgerValid===false?null:chartPeriodReturn(h?.flows??[],first.d,last.d,opening.v,closing.v,!fp.endsWith('M'));
+ const label='Your '+fp+(fp.endsWith('M')?' return':' annualized XIRR');
+ return `<div><i style="background:var(--acc)"></i>${label}<b>${Number.isFinite(rate)?pc(rate):'Unavailable'}</b></div>`;
 }
-function chartBenchmarkRate(name,r){
+function chartBenchmarkRate(name,r,period=fp){
  let rate;
- if(fp==='MAX'){
+ if(period==='MAX'){
   rate=xirr(r.events.concat([[r.end,r.bv]]));
  }else{
-  const points=fundPts(name,fp),start=points[0].d,end=points.at(-1).d;
+  const points=fundPts(name,period),start=points[0].d,end=points.at(-1).d;
   const valueAt=date=>{
    if(date<r.start||date>r.end)return null;
    const units=r.path.findLast(([day])=>day<=date)?.[1],price=bmAt(r.rows,date);
    return Number.isFinite(units)&&price>0?units*price:null;
   };
-  rate=chartPeriodReturn(r.events,start,end,valueAt(start),valueAt(end),!fp.endsWith('M'));
+  rate=chartPeriodReturn(r.events,start,end,valueAt(start),valueAt(end),!period.endsWith('M'));
  }
  return rate;
 }
 function chartBenchmarkSummary(name,C){
  const r=chartBenchmarkReplay(name,C);
  if(!r)return C.open.some(h=>h.name===name&&h.type==='mf')?'<small class="mut">Benchmark unavailable</small>':'';
+ if(fp==='MAX')return '';
  const rate=chartBenchmarkRate(name,r);
- const label=fp==='MAX'?'XIRR'+(r.partial?' (partial)':''):fp+(fp.endsWith('M')?' return':' annualized XIRR');
+ const label=fp+(fp.endsWith('M')?' return':' annualized XIRR');
  return `<div><i style="background:var(--c2)"></i>${esc(r.b.name)} ${label}<b>${Number.isFinite(rate)?pc(rate):'–'}</b></div>`;
 }
 function refreshFundChart(name,C){
  $('#fchw').innerHTML=fundChart(name);
  $('#fund-chart-return').innerHTML=fundChartReturn(name,C);
- $('#fund-hero-return').innerHTML=fundChartReturn(name,C,true);
  $('#tri-summary').innerHTML=chartBenchmarkSummary(name,C);
- $('#tri-hero').innerHTML=chartBenchmarkValue(name,C);
 }
 function factsheetIntelligence(n){const d=factsheetCatalog[String(S.sc?.[n]||'')],isin=S.isin?.[n];if(!calc().open.some(h=>h.name===n&&h.type==='mf'))return '';if(!d||(isin&&!d.isins?.includes(isin)))return '<div class="card pad"><p class="mut">No validated DataHub factsheet available for this scheme yet.</p></div>';const expenses=expenseCard(d.expenseHistory);
 const costs=expenses?'<section class="card pad">'+expenses+'</section>':'';
@@ -193,7 +188,7 @@ return `<section class="card pad fund-facts-card">
  ${d.verifiedAsOf<new Date(Date.now()-62*864e5).toISOString().slice(0,10)?'<small class="mut">Latest factsheet unavailable; showing an older reporting period.</small>':''}
  </section>`;
 }
-function refreshBm(){updateFundPeriodComparison();const w=$('#bmw');if(cur&&$('#fchw')){const C=calc();if(w)w.innerHTML=factsheetIntelligence(cur);refreshFundChart(cur,C)}}
+function refreshBm(){updateFundPeriodComparison();const w=$('#bmw');if(cur&&$('#fchw')){const C=calc();if(w)w.innerHTML=factsheetIntelligence(cur);$('#tri-hero').innerHTML=chartBenchmarkValue(cur,C);refreshFundChart(cur,C)}}
 const officialHistory=new Map(),officialHistoryErrors=new Map();
 let factsheetCatalog={},mappingBusy=false,mappingCacheLoaded=false;
 const mappingExpiry=new Map();
