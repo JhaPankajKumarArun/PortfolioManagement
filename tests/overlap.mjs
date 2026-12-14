@@ -29,3 +29,6 @@ const zp=overlapAnalysis(positions,[zero,b],'2026-11-24');
 assert.equal(zp.zeroEquity[0],'A');
 assert.equal(zp.covered,300000);
 assert.equal(zp.pairs[0].weight,0);
+
+// Older cached provider rows must also retain their original plan identity.
+assert.equal(validateDisclosure({...a,scheme:'Synthetic Regular Growth',providerScheme:'Synthetic Direct Growth'},'2026-11-24'),false);

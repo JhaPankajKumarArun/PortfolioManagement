@@ -1,8 +1,7 @@
-import {validateDisclosure} from '../../engines/overlap.mjs';
+import {validateDisclosure,disclosureSchemeKey} from '../../engines/overlap.mjs';
 import {fetchJsonWithTimeout} from '../http.mjs';
 
 const catalogURL='https://jhapankajkumararun.github.io/MutualFundDataHub/api/v1/holdings/catalog.json';
-const schemeName=s=>String(s??'').trim().replace(/\s+/g,' ').toLowerCase();
 
 export async function publicDisclosures(holdings,fetcher=fetch){
  const requested=holdings.map(holding=>typeof holding==='string'?{name:holding}:holding);
@@ -19,8 +18,7 @@ export async function publicDisclosures(holdings,fetcher=fetch){
    });
    if(!Array.isArray(catalog.rows)||(url===catalogURL&&catalog.schema!==1))throw Error('Invalid disclosure catalog');
    for(const {name,code} of requested){
-    const candidates=catalog.rows.filter(row=>schemeName(row.scheme)===schemeName(name)&&
-     (!row.providerScheme||schemeName(row.providerScheme)===schemeName(name))&&
+    const candidates=catalog.rows.filter(row=>disclosureSchemeKey(row?.scheme)===disclosureSchemeKey(name)&&
      (!code||!row.code||String(row.code)===String(code))&&
      validateDisclosure(row,asOf));
     const latest=candidates.sort((a,b)=>b.date.localeCompare(a.date))[0];

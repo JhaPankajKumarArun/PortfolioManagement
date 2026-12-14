@@ -370,8 +370,12 @@ test('encrypted synthetic CAS parses locally and rejects a wrong password',async
   const fixture=await fetch('./tests/fixtures/synthetic-cas.pdf').then(r=>r.arrayBuffer());
   let rejected=false;
   try{await pdfText(fixture.slice(0),'wrong-password')}catch(error){rejected=error.name==='PasswordException'}
-  return {rejected,lines:await pdfText(fixture,'synthetic-test')};
+  const lines=await pdfText(fixture,'synthetic-test');
+  const preview=casParse(lines);
+  return {rejected,lines,fresh:preview.fresh,unresolved:preview.unresolved};
  });
  expect(parsed.rejected).toBe(true);
  expect(parsed.lines).toContain('01-Jan-2026 Purchase 1000 10 100 10');
+ expect(parsed.unresolved).toEqual([]);
+ expect(parsed.fresh).toMatchObject([{type:'mf',side:'buy',date:'2026-01-01',folio:'0001',units:10,price:100}]);
 });
