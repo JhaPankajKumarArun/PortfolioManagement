@@ -1,7 +1,9 @@
 # Change log
 
+- `d329b07` PM-003 PM-009 Preserve valid IDCW trades and retire unreachable benchmark UI.
 - `9f21c3a` PM-012 Explicitly allow the DataHub API from local app origins.
 - `f2278b3` PM-007 Validate cached disclosure identity and cover encrypted CAS preview.
+- `8c87d62` Publish deterministic regression results and browser failure traces.
 - `386540b` PM-013 Exercise a two-tab worker upgrade in the browser.
 - `b5836a4` PM-002 PM-009 Share financial period flows and use India market dates.
 - `ad52f39` PM-013 Verify manifest and window behavior in deterministic fixtures.
