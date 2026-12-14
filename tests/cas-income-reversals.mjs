@@ -15,3 +15,9 @@ assert.equal(ambiguous.unresolved[0]?.code,'CAS reversal needs review');
 assert.deepEqual(Array.from(ambiguous.fresh,t=>t.price),[100,120]);
 const reinvest=parse([...header,buy,'02-Jan-2026 IDCW reinvestment 50 1 50 11']);
 assert.equal(reinvest.unresolved[0]?.code,'Unsupported reinvested distribution');
+
+const idcwPurchase=parse([...header,'01-Jan-2026 Purchase - IDCW Option 1000 10 100 10']);
+assert.equal(idcwPurchase.unresolved.length,0);
+assert.equal(idcwPurchase.fresh[0].units,10);
+const expandedPayout=parse([...header,buy,'02-Jan-2026 Income Distribution cum Capital Withdrawal Paid 50']);
+assert.equal(expandedPayout.unresolved[0]?.code,'Unsupported cash distribution');

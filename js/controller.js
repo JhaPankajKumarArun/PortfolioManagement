@@ -154,8 +154,12 @@ if(l.includes('NAV on')&&!/^\d{1,2}-[A-Za-z]{3}-\d{4}/.test(l)){const a=tk.index
 const d=tk[0]?.split('-').length===3?pd(tk[0]):null;
 if(d&&cur){
  const description=l.slice(tk[0].length);
+ const distribution=/\b(?:IDCW|dividend|income distribution cum capital withdrawal)\b/i.test(description);
+ const reinvestment=/\breinvest/i.test(description);
+ const payment=/\b(?:pay[ -]?out|paid|payment)\b/i.test(description);
+ const ordinaryTrade=/\b(?:purchase|redemption|switch|SIP|STP|SWP)\b/i.test(description);
  const code=/\b(?:reversal|reject(?:ed|ion)?)\b/i.test(description)?'CAS reversal needs review':
-  /\b(?:IDCW|dividend)\b/i.test(description)?(/reinvest/i.test(description)?'Unsupported reinvested distribution':'Unsupported cash distribution'):null;
+  distribution&&(reinvestment||payment||!ordinaryTrade)?(reinvestment?'Unsupported reinvested distribution':'Unsupported cash distribution'):null;
  if(code){unhandled.push({code,t:{name:cur,date:d,folio}});prev=l;return}
 }
 if(d&&cur&&l.includes('Stamp Duty')){const f=nn(tk[tk.length-1]),r0=rows[rows.length-1];if(r0&&r0.name===cur&&(r0.folio??'')===folio&&r0.date===d&&f>0)r0.fee=(r0.fee||0)+f;prev=l;return}

@@ -379,3 +379,16 @@ test('encrypted synthetic CAS parses locally and rejects a wrong password',async
  expect(parsed.unresolved).toEqual([]);
  expect(parsed.fresh).toMatchObject([{type:'mf',side:'buy',date:'2026-01-01',folio:'0001',units:10,price:100}]);
 });
+
+test('benchmark verification still imports local index observations',async({page})=>{
+ await seed(page);
+ await page.goto(base);
+ await nav(page,'data','Data management','more');
+ const audit=page.locator('[data-group="benchmark-verification"]');
+ await audit.locator('summary').click();
+ await audit.locator('[data-india-bm="nifty50"]').setInputFiles({
+  name:'synthetic-tri.csv',mimeType:'text/csv',buffer:Buffer.from('Date,Close\n2025-01-02,100\n2025-01-03,110\n')
+ });
+ await expect(audit.locator('#benchmark-diagnostics')).toContainText('User-imported official CSV');
+ await expect(audit.locator('#benchmark-diagnostics')).toContainText('110.0000');
+});

@@ -21,8 +21,6 @@ function perfGet(C,k,ser){const end=perfEnd(),first=S.tx.reduce((a,t)=>t.date<=t
 document.addEventListener('click',e=>{const el=e.target.closest('[data-pp],[data-pm],[data-a=navhgo]');if(!el)return;const d=el.dataset;if(d.pp){pf.sel=d.pp;updatePerfUi()}else if(d.pm){pf.mode=d.pm;updatePerfUi()}else{NHFAIL=0;navhLoad()}});
 document.addEventListener('change',e=>{if(e.target.dataset.pf==='from'){pf.from=e.target.value;pf.sel=pf.from?'custom':'1M';updatePerfUi()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
-document.addEventListener('click',e=>{const el=e.target.closest('[data-pbm],[data-a=pbmrefresh]');if(!el)return;if(el.dataset.pbm){PBMSEL=el.dataset.pbm;PBMMSG='';render();pbmLoad(PBMSEL);pbmRows(PBMSEL).then(()=>portfolioBenchmarkTile()).then(h=>{const w=document.getElementById('pbmw');if(w)w.innerHTML=h})}else pbmLoad(PBMSEL,true)});
-async function updatePbmUi(){const w=document.getElementById('pbmw');if(w)w.innerHTML=await portfolioBenchmarkTile()}
 document.addEventListener('change',e=>{const t=e.target;if(t.files&&t.files[0]){if(t.dataset.indiaBm)indiaImport('benchmark',t.dataset.indiaBm,t.files[0]);else if(t.dataset.indiaStock){const box=t.closest('label');indiaImport('stock',t.dataset.indiaStock,t.files[0],box?.querySelector('[data-stock-basis]')?.value,box?.querySelector('[data-stock-cutoff]')?.value);t.value=''}}});
 
 function calendarCashFlows(p,short){
