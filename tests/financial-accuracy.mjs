@@ -303,6 +303,14 @@ assert.equal(historicalTax(debtAdjusted,'2024-25',30).tax,2080);
  },'2024-12-31');
  assert.ok(mixed.open.every(h=>Number.isFinite(h.xirr)));
  assert.equal(mixed.xirr,null);
+ near(mixed.estimatedXirr,15);
+ assert.equal(stale.estimatedXirr,null);
+ const newerTrade=calculatePortfolio({
+  tx:[...tx,{...tx[0],name:'Second'},{...tx[0],name:'Second',date:'2024-12-31'}],
+  px:{...state.px,Second:120},
+  pxd:{...state.pxd,Second:'2024-12-30'}
+ },'2024-12-31');
+ assert.equal(newerTrade.estimatedXirr,null);
 }
 
 // Moving cash on the opening day is part of opening value. Only in-window

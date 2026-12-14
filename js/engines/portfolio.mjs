@@ -38,13 +38,17 @@ function xirr(f){
  const candidates=[];let l=lo,left=value(l);for(let i=1;i<=2048;i++){let r=lo+(hi-lo)*i/2048,right=value(r);if(Math.sign(left.sum)!==Math.sign(right.sum)){let a=l,b=r;for(let j=0;j<80;j++){const m=(a+b)/2;if(Math.sign(value(m).sum)===Math.sign(left.sum))a=m;else b=m}const z=(a+b)/2,v=value(z);if(Math.abs(v.sum)<=1e-10*v.abs)candidates.push(z)}l=r;left=right}
  return candidates.length===1?Math.expm1(candidates[0])*100:null;
 }
-function portfolioXirr(holdings){
+function portfolioXirr(holdings, carryRecentQuotes=false){
  if(holdings.some(h=>h.unmatched>1e-9||h.rejectedActions?.length||h.rejectedTransactions?.length))return null;
  const open=holdings.filter(h=>h.units>1e-9);
  const flows=holdings.flatMap(h=>h.flows);
- if(!open.length)return xirr(flows);
- const date=open[0].valuation.date;
- if(!date||open.some(h=>h.valuation.status!=='market'||h.valuation.date!==date)||flows.some(([day])=>day>date))return null;
+ if(!open.length)return carryRecentQuotes?null:xirr(flows);
+ if(open.some(h=>!h.valuation.date||h.valuation.status!=='market'))return null;
+ const date=open.reduce((latest,h)=>h.valuation.date>latest?h.valuation.date:latest,'');
+ if(flows.some(([day])=>day>date))return null;
+ const mixed=open.some(h=>h.valuation.date!==date);
+ if(mixed!==carryRecentQuotes)return null;
+ if(mixed&&open.some(h=>h.flows.some(([day])=>day>h.valuation.date)))return null;
  return xirr([...flows,[date,open.reduce((total,h)=>total+h.value,0)]]);
 }
 function calculatePortfolio(S,asOf){
@@ -59,6 +63,6 @@ const all=acceptedLedger.map(h=>{h.L=h.lots;const actions=(S.corporateActions??[
 const open=all.filter(h=>h.units>1e-9),tv=open.reduce((s,h)=>s+h.value,0),tc=open.reduce((s,h)=>s+h.cost,0);
 const xirrByType=Object.fromEntries(['mf','stock'].map(type=>[type,portfolioXirr(all.filter(h=>h.type===type))]));
 const realized=all.reduce((sum,h)=>sum+h.sales.reduce((n,s)=>n+s.proceeds-s.cost,0),0),netInvested=-all.flatMap(h=>h.flows).reduce((sum,f)=>sum+f[1],0),lifetimeGain=tv-netInvested;
-return{all,open,tv,tc,xirrByType,valuationQuality:{estimated:open.filter(h=>h.valuation.estimated).map(h=>h.name),stale:open.filter(h=>h.valuation.status==='stale').map(h=>h.name),missing:open.filter(h=>h.valuation.status==='missing').map(h=>h.name)},rejectedTransactions:all.flatMap(h=>h.rejectedTransactions??[]),ledgerValid:all.every(h=>h.unmatched<=1e-9&&!h.rejectedActions?.length&&!h.rejectedTransactions?.length),realized,netInvested,lifetimeGain,reconciliationDifference:lifetimeGain-realized-(tv-tc),pl:tv-tc,plp:tc>0?(tv-tc)/tc*100:null,xirr:portfolioXirr(all)}}
+return{all,open,tv,tc,xirrByType,valuationQuality:{estimated:open.filter(h=>h.valuation.estimated).map(h=>h.name),stale:open.filter(h=>h.valuation.status==='stale').map(h=>h.name),missing:open.filter(h=>h.valuation.status==='missing').map(h=>h.name)},rejectedTransactions:all.flatMap(h=>h.rejectedTransactions??[]),ledgerValid:all.every(h=>h.unmatched<=1e-9&&!h.rejectedActions?.length&&!h.rejectedTransactions?.length),realized,netInvested,lifetimeGain,reconciliationDifference:lifetimeGain-realized-(tv-tc),pl:tv-tc,plp:tc>0?(tv-tc)/tc*100:null,xirr:portfolioXirr(all),estimatedXirr:portfolioXirr(all,true)}}
 
 export { xirr, calculatePortfolio };
