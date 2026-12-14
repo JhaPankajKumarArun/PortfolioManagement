@@ -20,3 +20,12 @@ const daily=runInNewContext(src.slice(src.indexOf('function authoritativeDaily')
 });
 assert.equal(daily({open:[]}).hist,false);
 assert.equal(daily({open:[]}).mixed,true);
+
+const renderOverview=runInNewContext(src.slice(src.indexOf('function overviewPerformance'),src.indexOf('function overviewDayChange'))+'overviewPerformance',{
+ pf:{sel:'1D',mode:'gain'},pxSeries:()=>[],perfGet:()=>({hist:false,mixed:true,start,end,gain:1411.62,pct:0.02}),
+ performanceToggle:()=>'',dayAdd:()=>start,perfEnd:()=>end,fd:x=>x,sg:String,pc:String,cls:()=>'',
+});
+const mixedMarkup=renderOverview({});
+assert.match(mixedMarkup,/portfolio-wide 1D change is unavailable/);
+assert.match(mixedMarkup,/data-perf-breakdown/);
+assert.doesNotMatch(mixedMarkup,/1411\.62|0\.02/);
