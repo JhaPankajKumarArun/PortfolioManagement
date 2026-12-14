@@ -331,6 +331,12 @@ test('SIP totals and active status stay independent across folios',async({page})
  await expect(consistency.locator('.sip-plan').first()).toContainText('5678');
  await expect(consistency.locator('.sip-plan').first()).toContainText('100.00%');
  await expect(consistency.locator('.sip-plan').last()).toContainText('1234');
+ await page.setViewportSize({width:320,height:750});
+ const firstCard=consistency.locator('.sip-plan').first();
+ await expect(firstCard.locator('header b')).toHaveCSS('white-space','nowrap');
+ await expect(firstCard.locator('.sip-stats')).toHaveCSS('white-space','nowrap');
+ await expect(firstCard.locator('.sip-stats')).toContainText('Months1/1');
+ expect(await firstCard.locator('.sip-stats').evaluate(stats=>stats.scrollWidth<=stats.clientWidth)).toBe(true);
 });
 
 test('fund performance chart compares growth and switches to holding value on mobile',async({page})=>{

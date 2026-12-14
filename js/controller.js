@@ -215,10 +215,10 @@ function sipConsistencyCards(rows){
  const card=row=>{
   const {title,meta}=sipFundIdentity(row);
   const recorded=row.coverage===null?'N/A':row.coverage.toFixed(2)+'%';
-  return `<article class='sipc sip-plan'><header><b>${title}</b><div><strong>${recorded}</strong><small>Recorded</small></div></header>${meta?`<div class='sip-meta'>${meta}</div>`:''}<dl class='sip-stats'><div><dt>Recorded months</dt><dd>${row.months} of ${row.span}</dd></div><div><dt>Gaps</dt><dd class='${row.missed?'sip-skipped':''}'>${row.missed}</dd></div><div><dt>Inferred instalments</dt><dd>${row.inferred||0}</dd></div></dl></article>`;
+  return `<article class='sipc sip-plan'><header><b title='${title}'>${title}</b><strong aria-label='${recorded} of months recorded'>${recorded}</strong></header>${meta?`<div class='sip-meta'>${meta}</div>`:''}<dl class='sip-stats'><div><dt>Months</dt><dd>${row.months}/${row.span}</dd></div><div><dt>Gaps</dt><dd class='${row.missed?'sip-skipped':''}'>${row.missed}</dd></div><div><dt>Inferred</dt><dd>${row.inferred||0}</dd></div></dl></article>`;
  };
  const group=(label,plans)=>plans.length?`<h4 class='sip-consistency-group'>${label} · ${plans.length}</h4>${plans.map(card).join('')}`:'';
- return `<section class='sip-consistency'><h3>Recorded contribution consistency</h3><p class='mut'>Gaps are counted between the first and last recorded SIP months. They may reflect pauses or incomplete imports.</p>${group('Active',rows.filter(x=>x.active).sort((a,b)=>b.monthly-a.monthly))}${group('Stopped',rows.filter(x=>!x.active))}</section>`;
+ return `<section class='sip-consistency'><h3>Recorded contribution consistency</h3><p class='mut'>Gaps count missing months between recorded SIPs and may reflect pauses or incomplete imports.</p>${group('Active',rows.filter(x=>x.active).sort((a,b)=>b.monthly-a.monthly))}${group('Stopped',rows.filter(x=>!x.active))}</section>`;
 }
 function sipCard(plan, grouped=false){
  const {active,amt,n,total,missed}=plan;
