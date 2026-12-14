@@ -421,3 +421,16 @@ test('benchmark verification still imports local index observations',async({page
  await expect(audit.locator('#benchmark-diagnostics')).toContainText('User-imported official CSV');
  await expect(audit.locator('#benchmark-diagnostics')).toContainText('110.0000');
 });
+
+test('holding details show ELSS controls only for applicable funds',async({page})=>{
+ const names=['QA Aggressive Hybrid Fund','QA ELSS Fund'];
+ const tx=names.map(name=>({name,type:'mf',side:'buy',date:'2026-01-05',units:10,price:100}));
+ await seed(page,base,{tx});
+ await page.goto(base);
+ await expect(page.locator('.overview-hero')).toBeVisible();
+ await page.evaluate(name=>fundSheet(name),names[0]);
+ await expect(page.locator('#h-elss')).toHaveCount(0);
+ await page.evaluate(name=>fundSheet(name),names[1]);
+ await expect(page.locator('#h-elss')).toBeChecked();
+ await expect(page.locator('#sheet')).toContainText('locked');
+});

@@ -74,7 +74,7 @@ sheet(`<div class='hh'>${av(n)}<div class='hm'><h3>${esc(n)}</h3><small class='m
 <h2>Holding details</h2><div class='card pad'><div class='kv'><div><small>Invested since</small><b>${fd(first)}</b></div><div><small>Held for</small><b>${held}</b></div><div><small>Units</small><b>${(+h.units.toFixed(3)).toLocaleString('en-IN')}</b></div><div><small>Average cost per unit</small><b>${px(h.cost/h.units)}</b></div></div></div>
 <h2>If you redeemed today</h2><div class='card pad'>${redeemRows(R)}</div>
 ${el?`<p class='ins' style='margin-top:12px'>ELSS: ${cr(el.free)} free to redeem, ${cr(el.locked)} locked${el.next?', next unlock '+fd(el.next):''}.</p>`:''}
-<label class='sw' style='margin-top:12px'><span><b>Tax saver (ELSS)</b><small>Each purchase is locked for 3 years</small></span><input type='checkbox' id='h-elss' ${isElss(n)?'checked':''}></label>
+${h.type==='mf'&&(isElssScheme(n)||isElss(n))?`<label class='sw' style='margin-top:12px'><span><b>Tax saver (ELSS)</b><small>Each purchase is locked for 3 years</small></span><input type='checkbox' id='h-elss' ${isElss(n)?'checked':''}></label>`:''}
 ${h.type==='mf'?`<section aria-labelledby='fund-intelligence-heading'><h2 id='fund-intelligence-heading'>Fund Intelligence</h2><div id='bmw'>${factsheetIntelligence(n)}</div><div id='prw'>${peersBlock(n)}</div></section>`:''}
 ${plans.length?`<details class='card holding-activity'><summary>SIP</summary>${plans.map(plan=>sipCard(plan)).join('')}</details>`:''}
 <details class='card holding-activity'><summary>Transactions</summary><div id='hl'>${histList()}</div></details>
