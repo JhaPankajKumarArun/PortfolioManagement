@@ -481,3 +481,29 @@ html[data-privacy="amounts"] svg text,html[data-privacy="full"] svg text{visibil
 .holding-activity{margin-top:10px;padding:0 12px}
 .holding-activity > summary{min-height:48px;align-content:center;font-weight:650;cursor:pointer}
 .holding-activity[open]{padding-bottom:10px}
+
+.sip-overview{padding:20px;border-radius:22px;background:#104f49;color:#fff}
+.sip-overview p{margin:0;color:#c1dfd9;font-size:13px}
+.sip-overview h1{font-family:var(--serif);margin:5px 0 18px;font-size:clamp(28px,8vw,38px);line-height:1.15;font-variant-numeric:tabular-nums}
+.sip-overview .sip-stats{border-color:#ffffff36;margin-bottom:0}
+.sip-overview .sip-stats dt{color:#c1dfd9}
+.sip-plan.sipc{padding:16px;margin:0 0 12px;border-radius:21px}
+.sip-plan header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:10px}
+.sip-plan header b{overflow-wrap:anywhere}
+.sip-plan header div{text-align:right;white-space:nowrap}
+.sip-plan header strong{font-family:var(--serif);font-size:18px;font-variant-numeric:tabular-nums}
+.sip-plan header small,.sip-amount-history small{display:block;color:var(--mut)}
+.sip-meta{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:11px;font-size:12px;color:var(--mut)}
+.sip-meta span{padding:3px 8px;border-radius:99px;background:var(--line);font-weight:600;text-transform:capitalize}
+.sip-meta span:first-child{background:color-mix(in srgb,var(--c1) 12%,var(--card));color:var(--ink)}
+.sip-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--line);margin:12px 0;padding:12px 0 0}
+.sip-stats dt{font-size:12px;color:var(--mut)}
+.sip-stats dd{margin:3px 0 0;font-weight:700}
+.sip-skipped{color:var(--warning,#a65c14)}
+.sip-amount-history{padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--c1) 7%,var(--card));font-size:13px}
+.sip-amount-history summary{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;cursor:pointer;min-height:28px;list-style:none}
+.sip-amount-history summary::-webkit-details-marker{display:none}
+.sip-amount-history svg{color:var(--c1)}
+.sip-amount-history[open] .sip-chevron{transform:rotate(180deg)}
+.sip-amount-history ul{margin:10px 0 0;padding:0;list-style:none}
+.sip-amount-history li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)}

@@ -305,9 +305,23 @@ test('SIP totals and active status stay independent across folios',async({page})
  await seed(page,base,{tx,px:{},goals:[]});await page.goto(base);
  await nav(page,'sips','SIP intelligence','planning');
  await expect(page.locator('#app .sipc')).toHaveCount(2);
- await expect(page.locator('.sipc').filter({hasText:'5678'})).toContainText('Active');
- await expect(page.locator('.sipc').filter({hasText:'1234'})).toContainText('Stopped');
- await expect(page.locator('#app .hero h1')).toHaveText('₹1,000');
+ await expect(page.getByRole('heading',{name:'Active · 1',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Stopped · 1',exact:true})).toBeVisible();
+ await expect(page.locator('.sip-overview')).toContainText('Monthly SIP commitment');
+ await expect(page.locator('.sipc').first()).toContainText('5678');
+ await expect(page.locator('.sipc').last()).toContainText('1234');
+ await expect(page.locator('.sipc').first()).toContainText('No amount changes');
+ await page.evaluate(()=>{
+  const card=sipCard({name:'QA Flexi Cap Fund - Direct Growth',type:'mf',folio:'005678',active:true,
+   amt:2000,n:2,total:3000,missed:1,first:'2026-01-01',last:'2026-03-01',ch:[['2026-01',1000],['2026-03',2000]]},true);
+  document.querySelector('.sipc').outerHTML=card;
+ });
+ const amountHistory=page.locator('details.sip-amount-history');
+ await expect(amountHistory.locator('ul')).toBeHidden();
+ await amountHistory.locator('summary').click();
+ await expect(amountHistory.locator('li')).toHaveCount(2);
+ await expect(amountHistory.locator('ul')).toBeVisible();
+ await expect(page.locator('#app .sip-overview h1')).toHaveText('₹1,000');
 });
 
 test('fund performance chart compares growth and switches to holding value on mobile',async({page})=>{

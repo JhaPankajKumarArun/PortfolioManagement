@@ -76,7 +76,7 @@ sheet(`<div class='hh'>${av(n)}<div class='hm'><h3>${esc(n)}</h3><small class='m
 ${el?`<p class='ins' style='margin-top:12px'>ELSS: ${cr(el.free)} free to redeem, ${cr(el.locked)} locked${el.next?', next unlock '+fd(el.next):''}.</p>`:''}
 <label class='sw' style='margin-top:12px'><span><b>Tax saver (ELSS)</b><small>Each purchase is locked for 3 years</small></span><input type='checkbox' id='h-elss' ${isElss(n)?'checked':''}></label>
 ${h.type==='mf'?`<section aria-labelledby='fund-intelligence-heading'><h2 id='fund-intelligence-heading'>Fund Intelligence</h2><div id='bmw'>${factsheetIntelligence(n)}</div><div id='prw'>${peersBlock(n)}</div></section>`:''}
-${plans.length?`<details class='card holding-activity'><summary>SIP</summary>${plans.map(sipCard).join('')}</details>`:''}
+${plans.length?`<details class='card holding-activity'><summary>SIP</summary>${plans.map(plan=>sipCard(plan)).join('')}</details>`:''}
 <details class='card holding-activity' ${keep?'open':''}><summary>Transactions</summary><div id='hl'>${histList()}</div></details>
 ${h.type==='mf'?`<div id='fund-period-comparison'>${fundPeriodComparison(n)}</div>`:''}
 ${remove}`);bmEnsureAll();if(h.type==='mf')ensureFundPeers(n)}

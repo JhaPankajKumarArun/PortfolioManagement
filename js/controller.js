@@ -190,18 +190,43 @@ else if(d.a==='hsave'){const dt=$('#e-date').value,u=+$('#e-u').value,p=+$('#e-p
 else if(d.a==='hdel'){if(twice(el,'hd','Tap again to delete')){S.tx.splice(ei,1);save();render();histSheet(hn,1)}}});
 document.addEventListener('input',e=>{if(e.target.id==='hq'){hq=e.target.value;hlim=40;$('#hl').innerHTML=histList()}});
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],mlab=k=>MN[+k.slice(5,7)-1]+' '+k.slice(0,4);
-const nxt=l=>{const d=addM(l,1),p=d.split('-').map(Number);return p[2]+' '+MN[p[1]-1]};
 function sips(){return financialFeatures.sips(S.tx,today())}
 function sipLabel(x){
  const suffix=x.folio?' · Folio ending '+x.folio.slice(-4):'';
  return esc(x.name+suffix);
 }
-const sipCard=x=>`<div class='sipc'><div class='sh2'><b>${sipLabel(x)}</b><span class='chip ${x.active?'on':''}'>${x.active?'Active':'Stopped'}</span></div><p class='sa'>${cr(x.amt)} <small>a month${x.active?', next around '+nxt(x.last):''}</small></p><p class='mut'>${x.inferred?`${x.inferred} probable SIP instalments (inferred from recurring purchases). `:''}${x.n} instalments since ${mlab(x.first.slice(0,7))}, ${cr(x.total)} invested${x.missed?', '+x.missed+' month'+(x.missed>1?'s':'')+' skipped':''}${x.active?'':'. Last SIP in '+mlab(x.last.slice(0,7))}</p>${x.ch.length>1?`<p class='mut'>Amount changes: ${x.ch.slice(-5).map(([k,v])=>cr(v)+' ('+mlab(k)+')').join(' → ')}</p>`:''}</div>`;
+function sipAmountHistory(plan){
+ const {ch:amounts,first,last,active,inferred}=plan;
+ const since='Since '+mlab(first.slice(0,7));
+ const notes=[active?'':'Last SIP in '+mlab(last.slice(0,7)),inferred?inferred+' inferred instalments':''].filter(Boolean);
+ const changeCount=amounts.length-1;
+ if(changeCount<=0)return `<div class='sip-amount-history'>${since} · <b>No amount changes</b>${notes.length?`<small>${notes.join(' · ')}</small>`:''}</div>`;
+ const min=Math.min(...amounts.map(([,value])=>value)),max=Math.max(...amounts.map(([,value])=>value));
+ const y=value=>20-(value-min)/Math.max(1,max-min)*16;
+ const span=amounts.length-1;
+ const path=amounts.map(([,value],i)=>i?`H${i/span*68+2}V${y(value)}`:`M2 ${y(value)}`).join(' ');
+ const changes=amounts.slice(1).every(([,value],i)=>value>amounts[i][1])?'step-up':'change';
+ return `<details class='sip-amount-history'><summary><span>${since} · <b>${changeCount} ${changes}${changeCount===1?'':'s'}</b><small>${cr(amounts[0][1])} → ${cr(amounts.at(-1)[1])}</small></span><svg viewBox='0 0 72 24' width='72' height='24' aria-hidden='true'><path d='${path}' fill='none' stroke='currentColor' stroke-width='1.5'/></svg><span class='sip-chevron' aria-hidden='true'>⌄</span></summary><ul>${amounts.map(([month,value])=>`<li><span>${mlab(month)}</span><b>${cr(value)}</b></li>`).join('')}</ul>${notes.length?`<small>${notes.join(' · ')}</small>`:''}</details>`;
+}
+function sipCard(plan, grouped=false){
+ const {name,type,folio,active,amt,n,total,missed}=plan;
+ const title=name.replace(/\s*\(formerly[\s\S]*?\)/gi,'').replace(/\s*[-–]?\s*\b(?:direct|regular)\b.*$/i,'').replace(/\s+fund\s*$/i,'').trim()||name;
+ const category=title.match(/\b(?:flexi cap|mid cap|small cap|large cap|multi cap|hybrid|elss)\b/i)?.[0];
+ const planType=name.match(/\b(direct|regular)\b/i)?.[1];
+ const option=name.match(/\b(idcw|growth)\s*(?:option)?\s*$/i)?.[1];
+ const tag=[planType,option].filter(Boolean).join(' · ');
+ return `<article class='sipc sip-plan'><header><b>${esc(title)}</b><div><strong>${cr(amt)}</strong><small>per month</small></div></header><div class='sip-meta'>${type==='mf'&&category?`<span>${esc(category)}</span>`:''}${type==='mf'&&tag?`<span>${esc(tag)}</span>`:''}${folio?`<small>Folio ··${esc(folio.slice(-4))}</small>`:''}${!grouped?`<small>${active?'Active':'Stopped'}</small>`:''}</div><dl class='sip-stats'><div><dt>Instalments</dt><dd>${n}</dd></div><div><dt>Invested</dt><dd>${cr(total)}</dd></div><div><dt>Skipped</dt><dd class='${missed?'sip-skipped':''}'>${missed?missed+' month'+(missed===1?'':'s'):'None'}</dd></div></dl>${sipAmountHistory(plan)}</article>`;
+}
 function sipBars(A){const nd=new Date(today()+'T00:00:00Z'),s=[];for(let i=23;i>=0;i--){const k=new Date(Date.UTC(nd.getUTCFullYear(),nd.getUTCMonth()-i,1)).toISOString().slice(0,7);s.push([k,A.reduce((a,x)=>a+(x.mo[k]||0),0)])}
 const mx=Math.max(1,...s.map(x=>x[1])),w=320/24;return `<svg viewBox='0 0 320 120' role='img' aria-label='Total SIP amount for each of the last 24 months'>${s.map(([k,v],i)=>`<rect x='${(i*w+1).toFixed(1)}' y='${(100-v/mx*88).toFixed(1)}' width='${(w-2).toFixed(1)}' height='${(v/mx*88).toFixed(1)}' rx='2' fill='${i===23?'var(--acc)':'var(--mf)'}'></rect>`).join('')}<text x='0' y='116'>${mlab(s[0][0])}</text><text x='320' y='116' text-anchor='end'>${mlab(s[23][0])}</text><text x='320' y='9' text-anchor='end'>Peak ${cr(mx)}</text></svg>`}
 function sipView(){const A=sips();if(!A.length)return `<div class='card' style='padding:16px'><p><b>No confirmed or probable SIPs found.</b></p><p class='mut' style='margin-top:6px'>Existing mutual fund purchases are checked for three consecutive monthly instalments of similar amount and date. If no pattern is found, import a detailed CAS with SIP descriptions or mark individual transactions as part of a SIP.</p></div>`;
 const act=A.filter(x=>x.active).sort((a,b)=>b.amt-a.amt),stp=A.filter(x=>!x.active).sort((a,b)=>a.last<b.last?1:-1),tot=act.reduce((s,x)=>s+x.amt,0);
-return `<section class='hero'><p class='lab'>Going out every month</p><h1>${cr(tot)}</h1><p class='sub'>${act.length} active SIP${act.length===1?'':'s'}, ${stp.length} stopped</p><div class='kp'><div><small>Per year</small><strong>${cr(tot*12)}</strong></div><div><small>Invested so far</small><strong>${cr(A.reduce((s,x)=>s+x.total,0))}</strong></div><div><small>Instalments</small><strong>${A.reduce((s,x)=>s+x.n,0)}</strong></div></div></section>${sipOptimizationCard(tot)}<h2>Monthly SIP outflow</h2><div class='card' style='padding:12px 16px'>${sipBars(A)}</div>${act.length?`<h2>Active</h2>${act.map(sipCard).join('')}`:''}${stp.length?`<h2>Stopped</h2>${stp.map(sipCard).join('')}`:''}<p class='mut note'>A SIP counts as active if its last instalment was within the past 40 days. Probable instalments are estimates, not confirmed mandates.</p>`}
+const asOf=today(),next=act.map(plan=>{
+ const expected=addM(plan.last,1);
+ return expected<asOf?addM(plan.last,2):expected;
+}).sort()[0];
+return `<section class='sip-overview'><p>Monthly SIP commitment</p><h1>${cr(tot)}</h1><dl class='sip-stats'><div><dt>Active SIPs</dt><dd>${act.length}</dd></div><div><dt>Next debit (est.)</dt><dd>${next?fd(next).split(' ').slice(0,2).join(' '):'—'}</dd></div><div><dt>Invested so far</dt><dd>${cr(A.reduce((s,x)=>s+x.total,0))}</dd></div></dl></section>${act.length?`<h2>Active · ${act.length}</h2>${act.map(plan=>sipCard(plan,true)).join('')}`:''}${stp.length?`<h2>Stopped · ${stp.length}</h2>${stp.map(plan=>sipCard(plan,true)).join('')}`:''}<p class='mut note'>A SIP counts as active when its last instalment was within 40 days. Inferred instalments and debit dates are estimates.</p>${sipOptimizationCard(tot)}<h2>Monthly SIP outflow</h2><div class='card' style='padding:12px 16px'>${sipBars(A)}</div>`}
+
 const isElss=n=>S.elss&&n in S.elss?S.elss[n]:/elss|tax sav|tax-sav|long term equity|tax plan|tax gain|taxgain|80c/i.test(n);
 const fd=s=>{const d=new Date(s+'T00:00:00Z');return d.getUTCDate()+' '+MN[d.getUTCMonth()]+' '+d.getUTCFullYear()};
 function elssData(){
