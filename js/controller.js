@@ -133,15 +133,13 @@ IM.res=null;tab='home';render();scrollTo(0,0);setTimeout(()=>liveRefresh(true),3
 let pdfLoading;
 function loadPdf(){
  if(!pdfLoading)pdfLoading=(async()=>{
-  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL(src,document.baseURI).href;s.onload=resolve;s.onerror=()=>reject(Error('Unable to load local PDF reader: '+src));document.head.appendChild(s)});
-  if(!globalThis.pdfjsLib)await load('./js/vendor/pdf.min.js');
-  
-  if(!globalThis.pdfjsLib?.getDocument)throw Error('Local PDF reader initialization failed');
-  globalThis.pdfjsLib.GlobalWorkerOptions.workerSrc=new URL('./js/vendor/pdf.worker.min.js',document.baseURI).href;
+  const pdf=await import(new URL('./js/vendor/pdf.min.mjs',document.baseURI).href);
+  pdf.GlobalWorkerOptions.workerSrc=new URL('./js/vendor/pdf.worker.min.mjs',document.baseURI).href;
+  return pdf;
  })().catch(e=>{pdfLoading=null;throw e});
  return pdfLoading;
 }
-async function pdfText(buf,pw,progress=()=>{}){progress('Loading PDF reader…');await loadPdf();const task=pdfjsLib.getDocument({data:new Uint8Array(buf),password:pw||undefined,isEvalSupported:false,enableXfa:false});try{const doc=await task.promise,out=[];progress('Reading 0 of '+doc.numPages+' pages…');
+async function pdfText(buf,pw,progress=()=>{}){progress('Loading PDF reader…');const pdf=await loadPdf();const task=pdf.getDocument({data:new Uint8Array(buf),password:pw||undefined,isEvalSupported:false,enableXfa:false,useWasm:false,useWorkerFetch:false});try{const doc=await task.promise,out=[];progress('Reading 0 of '+doc.numPages+' pages…');
 const read=async n=>{const page=await doc.getPage(n);const tc=await page.getTextContent(),out=[],it=tc.items.filter(i=>i.str.trim()).map(i=>[i.transform[5],i.transform[4],i.str.trim()]).sort((a,b)=>b[0]-a[0]||a[1]-b[1]);let ln=[],ly=0;const flush=()=>{if(ln.length)out.push(ln.sort((a,b)=>a[1]-b[1]).map(x=>x[2]).join(' '));ln=[]};
 it.forEach(x=>{if(ln.length&&Math.abs(ly-x[0])>2.5)flush();if(!ln.length)ly=x[0];ln.push(x)});flush();page.cleanup();return out};
 for(let n=1;n<=doc.numPages;n+=2){const pages=await Promise.all(Array.from({length:Math.min(2,doc.numPages-n+1)},(_,i)=>read(n+i)));for(const lines of pages)out.push(...lines);progress('Reading '+Math.min(n+1,doc.numPages)+' of '+doc.numPages+' pages…');await new Promise(resolve=>setTimeout(resolve,0));}return out}finally{await task.destroy()}}

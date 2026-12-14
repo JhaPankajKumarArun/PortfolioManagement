@@ -11,3 +11,14 @@ const manifest=JSON.parse(fs.readFileSync('manifest.webmanifest','utf8'));for(co
 assert.match(sw,/const MARKET_CACHE=/);
 assert.match(sw,/if\(!publicMarket\)return/);
 assert.match(sw,/\|\|Response\.error\(\)\)\)/);
+
+// Keep local PDF parsing on a patched parser/worker pair and apply a script policy to both entry points.
+const pdf=fs.readFileSync(assetPath('js/vendor/pdf.min.mjs'),'utf8');
+const pdfWorker=fs.readFileSync(assetPath('js/vendor/pdf.worker.min.mjs'),'utf8');
+assert.ok(pdf.includes('6.5.438')&&pdfWorker.includes('6.5.438'));
+for(const page of ['index.html','recovery.html']){
+ const html=fs.readFileSync(assetPath(page),'utf8');
+ assert.match(html,/http-equiv="Content-Security-Policy"/);
+ assert.match(html,/script-src 'self'/);
+ assert.doesNotMatch(html,/script-src[^;]*unsafe-(inline|eval)/);
+}

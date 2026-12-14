@@ -361,3 +361,17 @@ test('fund performance chart compares growth and switches to holding value on mo
  await expect(page.getByRole('button',{name:'Holding value',exact:true})).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#fcr')).toContainText('Invested');
 });
+
+test('encrypted synthetic CAS parses locally and rejects a wrong password',async({page})=>{
+ await seed(page);
+ await page.goto(base);
+ await expect(page.locator('.overview-hero')).toBeVisible();
+ const parsed=await page.evaluate(async()=>{
+  const fixture=await fetch('./tests/fixtures/synthetic-cas.pdf').then(r=>r.arrayBuffer());
+  let rejected=false;
+  try{await pdfText(fixture.slice(0),'wrong-password')}catch(error){rejected=error.name==='PasswordException'}
+  return {rejected,lines:await pdfText(fixture,'synthetic-test')};
+ });
+ expect(parsed.rejected).toBe(true);
+ expect(parsed.lines).toContain('01-Jan-2026 Purchase 1000 10 100 10');
+});
