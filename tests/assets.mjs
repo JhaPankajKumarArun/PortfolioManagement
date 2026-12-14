@@ -1,4 +1,4 @@
-import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 const root=new URL('../',import.meta.url);
@@ -24,4 +24,8 @@ for(const page of ['index.html','recovery.html']){
  assert.doesNotMatch(html,/script-src[^;]*unsafe-(inline|eval)/);
 }
 
-execFileSync(process.execPath,['scripts/hash-pwa-shell.mjs','--check']);
+const shell=sw.match(/const APP_SHELL = \[([\s\S]*?)\];/)[1];
+const paths=[...shell.matchAll(/'(\.\/[^']+)'/g)].map(([,path])=>path);
+const hashes=JSON.parse(sw.match(/^const SHELL_SHA256 = (.*);$/m)[1]);
+assert.deepEqual(Object.keys(hashes),paths);
+for(const path of paths)assert.equal(hashes[path],createHash('sha256').update(fs.readFileSync(assetPath(path))).digest('hex'),path);

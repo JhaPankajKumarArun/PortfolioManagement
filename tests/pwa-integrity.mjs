@@ -6,7 +6,7 @@ const handlers={},messages=[];
 const url='https://example.test/PortfolioManagement/';
 let deleted=0,skipped=0,mismatch=true;
 const sourceClient={id:'first',url,postMessage:m=>messages.push(m.type)};
-let clients=[sourceClient,{id:'second',url}];
+let clients=[sourceClient,{id:'second',url,postMessage(){}}];
 runInNewContext(source,{
  URL,Request,crypto,Uint8Array,console:{error(){}},
  setTimeout:resolve=>resolve(),
