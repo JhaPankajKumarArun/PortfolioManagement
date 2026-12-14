@@ -193,7 +193,7 @@ return `<section class="card pad fund-facts-card">
  ${d.verifiedAsOf<new Date(Date.now()-62*864e5).toISOString().slice(0,10)?'<small class="mut">Latest factsheet unavailable; showing an older reporting period.</small>':''}
  </section>`;
 }
-function refreshBm(){updateFundPeriodComparison();if(tab==='insights'&&!$('#fchw'))render();const w=$('#bmw');if(cur&&$('#fchw')){const C=calc();if(w)w.innerHTML=factsheetIntelligence(cur);refreshFundChart(cur,C)}}
+function refreshBm(){updateFundPeriodComparison();const w=$('#bmw');if(cur&&$('#fchw')){const C=calc();if(w)w.innerHTML=factsheetIntelligence(cur);refreshFundChart(cur,C)}}
 const officialHistory=new Map(),officialHistoryErrors=new Map();
 let factsheetCatalog={},mappingBusy=false,mappingCacheLoaded=false;
 const mappingExpiry=new Map();

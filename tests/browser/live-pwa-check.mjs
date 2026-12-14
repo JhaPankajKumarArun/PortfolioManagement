@@ -36,7 +36,7 @@ for(const engine of [chromium,webkit]){
  page.on('console',m=>{if(m.type()==='error')console.error('BROWSER ERROR',m.text())});
  await page.addInitScript(()=>{if(!localStorage.getItem('portfolio-v1'))localStorage.setItem('portfolio-v1',JSON.stringify({tx:[{type:'stock',side:'buy',name:'QA Stock',date:'2024-01-01',units:10,price:100}],px:{'QA Stock':120},pxd:{'QA Stock':'2024-02-01'},goals:[]}))});
  try{await page.goto(url);await page.locator('.overview-hero').waitFor();}catch(e){console.error('STARTUP DIAGNOSTICS',engine.name(),page.url(),await page.title(),await page.locator('body').innerText().catch(()=>''),errors);throw e;}
- for(const tab of ['home','list','insights','planning','more']){
+ for(const tab of ['home','list','planning','more']){
  await page.locator('#tabs button[data-t="'+tab+'"]').click();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Live horizontal overflow: '+tab);
  }

@@ -1,7 +1,6 @@
 const NHK='portfolio-navh-v1';let NH={},NHBUSY=false,NHMSG='',NHFAIL=0,NHPROG='',pf={mode:'gain',sel:'1M',from:''};try{NH=JSON.parse(localStorage.getItem(NHK))||{}}catch(e){}
 const saveNH=()=>{try{localStorage.setItem(NHK,JSON.stringify(NH))}catch(e){NHMSG='Couldn’t save NAV history on this device.'}};
-const mfHeld=C=>C.open.filter(h=>{const t=S.tx.find(x=>x.name===h.name);return t&&t.type==='mf'&&S.isin&&S.isin[h.name]});
-function updatePerfUi(){const card=$('#history-quality');if(card){const status=card.querySelector('[role=status]'),button=card.querySelector('[data-a=navhgo]');if(status)status.textContent=NHBUSY?NHPROG:NHMSG;if(button){button.disabled=NHBUSY;button.textContent=NHBUSY?'Downloading NAV history…':'Retry fund NAV history'}}const w=$('#pfw'),daily=$('#overview-day-change');if(!w&&!daily)return;const C=calc();if(w)w.innerHTML=tab==='home'?overviewPerformance(C):perfBody(C);if(daily)daily.innerHTML=overviewDayChange(C)}
+function updatePerfUi(){const card=$('#history-quality');if(card){const status=card.querySelector('[role=status]'),button=card.querySelector('[data-a=navhgo]');if(status)status.textContent=NHBUSY?NHPROG:NHMSG;if(button){button.disabled=NHBUSY;button.textContent=NHBUSY?'Downloading NAV history…':'Retry fund NAV history'}}const w=$('#pfw'),daily=$('#overview-day-change');if(!w&&!daily)return;const C=calc();if(w)w.innerHTML=overviewPerformance(C);if(daily)daily.innerHTML=overviewDayChange(C)}
 // Recover missing history per fund; successful downloads survive other failures.
 const historyTargets=()=>[...new Set(S.tx.filter(t=>t.type==='mf'&&t.date<=today()).map(t=>t.name))].map(name=>({name}));
 const historyGap=h=>{const rows=NH[h.name]?.d||[],end=S.pxd?.[h.name];return !rows.length||!!end&&(!rows.some(([d])=>d===end)||!rows.some(([d])=>d<end&&Date.parse(end)-Date.parse(d)<=7*86400000))};
@@ -39,7 +38,7 @@ async function navhLoad(force=true){
  }catch(e){failed.push(h.name+' ('+String(e?.message||e)+')')}finally{done++;NHPROG='Checked '+done+' of '+H.length+' funds…';updatePerfUi()}}};
  await Promise.all([worker(),worker(),worker()]);
  if(S===owner){save();const coverage=integrity.historicalCoverage(S,NH,PWH,today());NHMSG=failed.length?'History still needs attention for '+failed.length+' fund(s): '+failed.join(', '):coverage.required>coverage.covered?(coverage.required-coverage.covered)+' historical snapshots still missing.':'Fund history checked successfully.';NHFAIL=failed.length?Date.now():0}
- }finally{NHBUSY=false;updatePerfUi();if(S===owner&&($('#history-quality')||tab==='home'||tab==='data'||tab==='time'||tab==='list'))render()}
+ }finally{NHBUSY=false;updatePerfUi();if(S===owner&&($('#history-quality')||tab==='home'||tab==='data'||tab==='time'||tab==='list'||tab==='portfolio-risk'))render()}
 }
 
 /* Personal Wealth Analytics: local market-data cache and provider adapter. */

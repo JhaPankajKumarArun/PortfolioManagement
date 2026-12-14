@@ -4,7 +4,6 @@ import {once} from 'node:events';
 const base='http://127.0.0.1:8000/';
 const nav=async(page,tab,title,parent=tab)=>{
  await page.locator('#tabs button[data-t="'+parent+'"]').click();
- if(tab==='time')await page.locator('[data-insight-jump="performance"]').click();
  if(tab!==parent)await page.locator('#app button[data-t="'+tab+'"]').first().click();
  await expect(page.locator('#ttl')).toHaveText(title);
  await expect(page.locator('#tabs button[data-t="'+parent+'"]')).toHaveAttribute('aria-current','page');
@@ -24,7 +23,7 @@ test('startup, navigation, backup and offline reload',async({page,context})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await seed(page,origin);await page.goto(origin);
  await expect(page.locator('.overview-hero')).toBeVisible();
- for(const [tab,title,parent] of [['list','Holdings','list'],['sips','SIP intelligence','planning'],['plan','Wealth projection','planning'],['swp','SWP & retirement','planning'],['time','Time Machine','insights'],['tax','Tax intelligence','more'],['data','Data management','more'],['home','Overview','home']])await nav(page,tab,title,parent);
+ for(const [tab,title,parent] of [['list','Holdings','list'],['sips','SIP intelligence','planning'],['plan','Wealth projection','planning'],['swp','SWP & retirement','planning'],['time','Time Machine','home'],['attribution','Gain attribution','home'],['portfolio-risk','Portfolio risk','list'],['portfolio-allocation','Allocation & rebalancing','list'],['tax','Tax intelligence','more'],['data','Data management','more'],['home','Overview','home']])await nav(page,tab,title,parent);
  await nav(page,'data','Data management','more');
  await page.locator('#bk').fill(JSON.stringify({tx:[],px:{},goals:[]}));
  page.once('dialog',d=>d.accept());
@@ -50,7 +49,7 @@ for(const [width,height] of [[320,568],[390,844],[844,390],[1280,800]])for(const
   const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto(base);
   await expect(page.locator('.overview-hero')).toBeVisible();
   const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).tx);
-  for(const [tab,title,selector] of [['home','Overview','.overview-hero'],['list','Holdings','.holdings-summary'],['insights','Insights','.insight-hero'],['planning','Planning','#planning-goals'],['more','More','.hub-list']]){
+  for(const [tab,title,selector] of [['home','Overview','.overview-hero'],['list','Holdings','.holdings-summary'],['planning','Planning','#planning-goals'],['more','More','.hub-list']]){
    await nav(page,tab,title);await expect(page.locator(selector)).toBeVisible();
    const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,elements:[...document.querySelectorAll('body *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&getComputedStyle(e).position!=='fixed').slice(0,15).map(e=>({tag:e.tagName,cls:String(e.className),right:e.getBoundingClientRect().right}))}));expect(overflow.scroll<=overflow.width+1,'Horizontal overflow on '+tab+' '+JSON.stringify(overflow)).toBe(true);
    const bounds=await page.locator('#tabs').boundingBox();expect(bounds.x).toBeGreaterThanOrEqual(0);expect(bounds.x+bounds.width).toBeLessThanOrEqual(width+1);
@@ -64,14 +63,19 @@ for(const [width,height] of [[320,568],[390,844],[844,390],[1280,800]])for(const
  });
 }
 
-test('holdings preferences, search and insight navigation',async({page})=>{
+test('holdings preferences, search and portfolio tools',async({page})=>{
  await seed(page);await page.goto(base);await nav(page,'list','Holdings');
  await page.locator('#holdingSearch').fill('not present');await expect(page.locator('.hc:visible')).toHaveCount(0);
  await page.locator('#holdingSearch').fill('QA');await expect(page.locator('.hc:visible')).toHaveCount(1);await expect(page.locator('#holdingSearch')).toBeFocused();
  await page.locator('.ho-filter-menu summary').click();await page.locator('[data-holding-layout]').click();await expect(page.locator('.hc-compact')).toHaveCount(0);
  await page.locator('.ho-filter-menu summary').click();await page.locator('[data-holding-direction]').click();
  await page.reload();await nav(page,'list','Holdings');await expect(page.locator('.hc-compact')).toHaveCount(0);await page.locator('.ho-filter-menu summary').click();await expect(page.locator('[data-holding-direction]')).toContainText('↑');
- await nav(page,'insights','Insights');await page.locator('[data-insight-jump="risk"]').click();await expect(page.locator('#insight-risk')).toBeVisible();await expect(page.locator('#insight-performance')).toHaveCount(0);
+ await expect(page.locator('#tabs button[data-t="insights"]')).toHaveCount(0);
+ await nav(page,'portfolio-risk','Portfolio risk','list');
+ await expect(page.getByRole('heading',{name:'Portfolio risk & rolling returns'})).toBeVisible();
+ await nav(page,'tax','Tax intelligence','more');
+ await page.getByText('Portfolio redemption and ELSS',{exact:true}).click();
+ await expect(page.getByRole('heading',{name:'If you redeemed today'})).toBeVisible();
  await nav(page,'plan','Wealth projection','planning');await page.locator('nav[aria-label="Breadcrumb"] button').click();await expect(page.locator('#ttl')).toHaveText('Planning');
 });
 
