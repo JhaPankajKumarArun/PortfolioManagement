@@ -4,7 +4,25 @@ function perfStart(k,end,first){const m={'1M':1,'3M':3,'6M':6,'1Y':12,'2Y':24,'3
 const navCovers=(n,d)=>{const a=NH[n]&&NH[n].d;if(!a||!a.length)return false;let last='';for(const r of a){if(r[0]>d)break;last=r[0]}return !!last&&dnum(d)-dnum(last)<=7};
 function perfCalc(C,start,end,ser=pxSeries(C)){return financialFeatures.performance({S,ser,PWH,pxAt,navCovers,dnum},start,end)}
 const sg=v=>(v>=0?'+':'−')+cr(Math.abs(v));
+function sharedDailySession(C){
+ if(!C.open.length)return null;
+ const latest=C.open.map(h=>h.valuation?.date).filter(Boolean).sort().at(-1);
+ if(!latest||dnum(today())-dnum(latest)>7)return null;
+ for(let offset=0;offset<=7&&dnum(today())-dnum(latest)+offset<=7;offset++){
+  const end=dayAdd(latest,-offset);
+  const weekday=new Date(end+'T00:00:00Z').getUTCDay();
+  if(weekday===0||weekday===6)continue;
+  const start=dayAdd(end,weekday===1?-3:-1);
+  const result=financialFeatures.performance({
+   S,ser:{},PWH,navCovers,dnum,pxAt:(series,name,date)=>pxAt(series,name,date,true,0),
+  },start,end);
+  if(!result.hist&&result.rows.length)return {...result,est:false,sharedSession:true};
+ }
+ return null;
+}
 function authoritativeDaily(C){
+ const shared=sharedDailySession(C);
+ if(shared)return shared;
  const daily=dailyHoldingAggregate(C.open),rows=[];let moneyIn=0,moneyOut=0;
  for(const {h,c} of daily.changes){
  moneyIn+=c.moneyIn;moneyOut+=c.moneyOut;
@@ -157,11 +175,16 @@ function overviewPerformance(C){const chartSeries=pxSeries(C);
  const periods=['1D','1W','1M','3M','6M','YTD','1Y','2Y','3Y','4Y','5Y','6Y','All'],k=pf.sel==='custom'||periods.includes(pf.sel)?pf.sel:'1M',r=perfGet(C,k),gain=pf.mode==='gain',valid=r&&!r.hist;
  const mixedDaily=k==='1D'&&valid&&r.mixed;
  const amount=valid?(gain?r.gain:r.vch):null,pct=valid?(gain?r.pct:r.vpct):null;
- const chart=valid&&!r.mixed?overviewGainCalendar(C,r,k,gain,chartSeries):valid&&r.mixed?'<p class="mut">Latest published changes · Open Breakdown for each holding’s dates.</p>':'';
- return `${performanceToggle('data-pm','gain','value',gain?'gain':'value','Market gain','Value change')}<div class="overview-periods">${periods.map(p=>`<button data-pp="${p}" aria-pressed="${p===k}" class="${p===k?'on':''}">${p}</button>`).join('')}</div><label>Custom start date<input type="date" data-pf="from" value="${k==='custom'?esc(pf.from):''}" max="${dayAdd(perfEnd(),-1)}"></label><p class="mut">${gain?'Profit or loss excluding deposits and withdrawals.':'Change in portfolio value including deposits and withdrawals.'} ${mixedDaily?'A portfolio-wide 1D change is unavailable until holdings have prices for the same session.':'Latest valuation: '+fd(r?.end||perfEnd())+'.'}</p>${valid?`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap"><p class="overview-return ${cls(amount)}" style="margin:0;flex:1;min-width:0">${mixedDaily?'Unavailable':sg(amount)} <small style="${r.lifetime&&gain?'display:block;font-size:12px;line-height:1.4;margin-top:3px':''}">${mixedDaily||pct==null?'':pc(pct)+(r.lifetime&&gain?' annualized XIRR':'')}</small></p><button type="button" data-perf-breakdown data-perf-period="${k}" aria-haspopup="dialog" style="flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:0;min-height:36px;height:36px;margin:0;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M3 5v14h4M3 12h4M10 12h11M10 19h11"/></svg>Breakdown<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><p class="mut">${fd(r.start)} – ${fd(r.end||perfEnd())}${r.mixed?' · Latest NAV change per holding; dates may differ':''}${r.est?' · Estimated valuation':''}</p>${r.lifetime&&gain?`<div class='ur'><span>Unrealized gain</span><b>${sg(r.unrealized)}</b></div><div class='ur'><span>Realized gain</span><b>${sg(r.realized)}</b></div><div class='ur'><span>Reconciliation difference</span><b>${Math.abs(r.difference)<0.01?'₹0.00':sg(r.difference)}</b></div><p class='mut'>Lifetime profit is net of recorded transaction charges; excludes unrecorded dividends and taxes.</p>`:''}${chart}`:`<p role="status" class="mut">${r?.reason|| (r?.hist?'Required historical prices are missing.':'Selected period is unavailable for this portfolio.')}</p>`}`;
+ const chart=valid&&!r.mixed&&!r.sharedSession?overviewGainCalendar(C,r,k,gain,chartSeries):valid&&r.mixed?'<p class="mut">Latest published changes · Open Breakdown for each holding’s dates.</p>':'';
+ return `${performanceToggle('data-pm','gain','value',gain?'gain':'value','Market gain','Value change')}<div class="overview-periods">${periods.map(p=>`<button data-pp="${p}" aria-pressed="${p===k}" class="${p===k?'on':''}">${p}</button>`).join('')}</div><label>Custom start date<input type="date" data-pf="from" value="${k==='custom'?esc(pf.from):''}" max="${dayAdd(perfEnd(),-1)}"></label><p class="mut">${gain?'Profit or loss excluding deposits and withdrawals.':'Change in portfolio value including deposits and withdrawals.'} ${mixedDaily?'A portfolio-wide 1D change is unavailable until holdings have prices for the same session.':r?.sharedSession?'Latest shared trading session ends '+fd(r.end)+'.':'Latest valuation: '+fd(r?.end||perfEnd())+'.'}</p>${valid?`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap"><p class="overview-return ${cls(amount)}" style="margin:0;flex:1;min-width:0">${mixedDaily?'Unavailable':sg(amount)} <small style="${r.lifetime&&gain?'display:block;font-size:12px;line-height:1.4;margin-top:3px':''}">${mixedDaily||pct==null?'':pc(pct)+(r.lifetime&&gain?' annualized XIRR':'')}</small></p><button type="button" data-perf-breakdown data-perf-period="${k}" aria-haspopup="dialog" style="flex:none;display:inline-flex;align-items:center;justify-content:center;gap:5px;width:auto;min-width:0;min-height:36px;height:36px;margin:0;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;white-space:nowrap;box-shadow:none"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18M3 5v14h4M3 12h4M10 12h11M10 19h11"/></svg>Breakdown<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div><p class="mut">${fd(r.start)} – ${fd(r.end||perfEnd())}${r.mixed?' · Latest NAV change per holding; dates may differ':''}${r.est?' · Estimated valuation':''}</p>${r.lifetime&&gain?`<div class='ur'><span>Unrealized gain</span><b>${sg(r.unrealized)}</b></div><div class='ur'><span>Realized gain</span><b>${sg(r.realized)}</b></div><div class='ur'><span>Reconciliation difference</span><b>${Math.abs(r.difference)<0.01?'₹0.00':sg(r.difference)}</b></div><p class='mut'>Lifetime profit is net of recorded transaction charges; excludes unrecorded dividends and taxes.</p>`:''}${chart}`:`<p role="status" class="mut">${r?.reason|| (r?.hist?'Required historical prices are missing.':'Selected period is unavailable for this portfolio.')}</p>`}`;
 }
 
-function overviewDayChange(C,showDates=true){return dailyHoldingMarkup(C.open,showDates);}
+function overviewDayChange(C){
+ const r=sharedDailySession(C);
+ if(!r)return '<span>1D change · Awaiting matching prices</span>';
+ const direction=r.gain>0?'up':r.gain<0?'down':'flat';
+ return `<span class="day-change-label">1D change</span><strong class="day-change-${direction}">${holdingChangeAmount(r.gain)}${r.pct===null?'':' ('+pc(r.pct)+')'}</strong><small>${fd(r.start)} – ${fd(r.end)}</small>`;
+}
 
 
 function performanceReconciliation(r){

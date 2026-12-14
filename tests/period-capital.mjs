@@ -16,7 +16,7 @@ params.PWH.A=[[start,100],['2025-01-20',110]];
 assert.equal(calculatePerformance(params,start,end).est,true);
 const src=readFileSync(new URL('../js/performance.js',import.meta.url),'utf8');
 const daily=runInNewContext(src.slice(src.indexOf('function authoritativeDaily'),src.indexOf('function calendarDayPerformance'))+'authoritativeDaily',{
- dailyHoldingAggregate:()=>({changes:[{h:{},c:{}},{h:{},c:{}}],count:2,total:2,aligned:false}),dayAdd:()=>start,perfEnd:()=>end
+ sharedDailySession:()=>null,dailyHoldingAggregate:()=>({changes:[{h:{},c:{}},{h:{},c:{}}],count:2,total:2,aligned:false}),dayAdd:()=>start,perfEnd:()=>end
 });
 assert.equal(daily({open:[]}).hist,false);
 assert.equal(daily({open:[]}).mixed,true);
@@ -29,3 +29,19 @@ const mixedMarkup=renderOverview({});
 assert.match(mixedMarkup,/portfolio-wide 1D change is unavailable/);
 assert.match(mixedMarkup,/data-perf-breakdown/);
 assert.doesNotMatch(mixedMarkup,/1411\.62|0\.02/);
+
+const getShared=runInNewContext(src.slice(src.indexOf('function sharedDailySession'),src.indexOf('function authoritativeDaily'))+'sharedDailySession',{
+ dnum,dayAdd:(date,offset)=>new Date(Date.parse(date)+offset*864e5).toISOString().slice(0,10),
+ today:()=> '2026-12-14',S:{tx:[trade('A','2026-11-01','buy'),trade('B','2026-11-01','buy')]},
+ PWH:{A:[['2026-12-10',100],['2026-12-11',110],['2026-12-14',140]],B:[['2026-12-10',100],['2026-12-11',95]]},
+ navCovers:()=>true,financialFeatures:{performance:calculatePerformance},
+ pxAt:(_,name,day,marketOnly,maxAge)=>{
+  assert.equal(marketOnly,true);assert.equal(maxAge,0);
+  return ({A:{'2026-12-10':100,'2026-12-11':110,'2026-12-14':140},B:{'2026-12-10':100,'2026-12-11':95}})[name][day]??null;
+ },
+});
+const shared=getShared({open:[{valuation:{date:'2026-12-14'}},{valuation:{date:'2026-12-11'}}]});
+assert.equal(shared.start,'2026-12-10');
+assert.equal(shared.end,'2026-12-11');
+assert.equal(shared.gain,5);
+assert.equal(shared.pct,2.5);
