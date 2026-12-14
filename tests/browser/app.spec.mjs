@@ -309,6 +309,8 @@ test('SIP totals and active status stay independent across folios',async({page})
  await expect(page.getByRole('heading',{name:'Stopped · 1',exact:true})).toBeVisible();
  await expect(page.locator('.sip-overview')).toContainText('Monthly SIP commitment');
  await expect(page.locator('.sipc').first()).toContainText('5678');
+ await expect(page.locator('.sipc').first().locator('.sip-active-badge')).toHaveText('Active');
+ await expect(page.locator('.sipc').last().locator('.sip-active-badge')).toHaveCount(0);
  await expect(page.locator('.sipc').last()).toContainText('1234');
  await expect(page.locator('.sipc').first()).toContainText('No amount changes');
  await page.evaluate(()=>{

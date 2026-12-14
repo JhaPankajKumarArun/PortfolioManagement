@@ -507,3 +507,6 @@ html[data-privacy="amounts"] svg text,html[data-privacy="full"] svg text{visibil
 .sip-amount-history[open] .sip-chevron{transform:rotate(180deg)}
 .sip-amount-history ul{margin:10px 0 0;padding:0;list-style:none}
 .sip-amount-history li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-top:1px solid var(--line)}
+
+.sip-meta .sip-active-badge{display:inline-flex;align-items:center;gap:5px;background:color-mix(in srgb,var(--gain) 18%,var(--card));color:var(--ink)}
+.sip-active-badge::before{content:'';width:7px;height:7px;border-radius:50%;background:var(--gain)}
