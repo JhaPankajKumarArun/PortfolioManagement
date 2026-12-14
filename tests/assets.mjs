@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 const root=new URL('../',import.meta.url);
@@ -22,3 +23,5 @@ for(const page of ['index.html','recovery.html']){
  assert.match(html,/script-src 'self'/);
  assert.doesNotMatch(html,/script-src[^;]*unsafe-(inline|eval)/);
 }
+
+execFileSync(process.execPath,['scripts/hash-pwa-shell.mjs','--check']);

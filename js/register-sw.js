@@ -6,7 +6,7 @@
  let activationTimer=null,requested=false,reloading=false,hadController=!!navigator.serviceWorker.controller;
  const show=(message,action=false)=>{label.textContent=message;button.hidden=!action;box.style.display='flex'};
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(requested&&!reloading){clearTimeout(activationTimer);reloading=true;location.reload()}else if(!requested&&hadController){show('App version changed. Save your work, then reload.',true);}hadController=true});
- navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='PWA_INSTALL_ERROR')show('Update failed: '+String(e.data.message));});
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='PWA_INSTALL_ERROR')show('Update failed: '+String(e.data.message));if(e.data?.type==='PWA_UPDATE_BLOCKED'&&requested){clearTimeout(activationTimer);requested=false;button.disabled=false;show('Close other PortfolioManagement windows, then retry the update.',true);}});
  let retryTimer, registering=false;
  const register=()=>{if(registering)return;registering=true;
  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(reg=>{
