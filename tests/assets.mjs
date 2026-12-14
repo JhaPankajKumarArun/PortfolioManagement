@@ -29,3 +29,5 @@ const paths=[...shell.matchAll(/'(\.\/[^']+)'/g)].map(([,path])=>path);
 const hashes=JSON.parse(sw.match(/^const SHELL_SHA256 = (.*);$/m)[1]);
 assert.deepEqual(Object.keys(hashes),paths);
 for(const path of paths)assert.equal(hashes[path],createHash('sha256').update(fs.readFileSync(assetPath(path))).digest('hex'),path);
+
+assert.match(fs.readFileSync(assetPath('index.html'),'utf8'),/connect-src[^;]*https:\/\/jhapankajkumararun\.github\.io\/MutualFundDataHub\//);
