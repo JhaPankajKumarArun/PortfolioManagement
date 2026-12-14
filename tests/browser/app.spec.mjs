@@ -324,6 +324,13 @@ test('SIP totals and active status stay independent across folios',async({page})
  await expect(amountHistory.locator('li')).toHaveCount(2);
  await expect(amountHistory.locator('ul')).toBeVisible();
  await expect(page.locator('#app .sip-overview h1')).toHaveText('₹1,000');
+ await page.getByRole('button',{name:'Compare SIP scenarios'}).click();
+ const consistency=page.locator('.sip-consistency');
+ await expect(consistency.getByRole('heading',{name:'Active · 1'})).toBeVisible();
+ await expect(consistency.getByRole('heading',{name:'Stopped · 1'})).toBeVisible();
+ await expect(consistency.locator('.sip-plan').first()).toContainText('5678');
+ await expect(consistency.locator('.sip-plan').first()).toContainText('100.00%');
+ await expect(consistency.locator('.sip-plan').last()).toContainText('1234');
 });
 
 test('fund performance chart compares growth and switches to holding value on mobile',async({page})=>{

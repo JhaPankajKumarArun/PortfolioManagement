@@ -14,7 +14,7 @@ document.addEventListener('click',async e=>{
  const inflation=read('inflation'),years=read('years');if(!Number.isFinite(inflation)||inflation<0||inflation>30){out.textContent='Enter inflation between 0% and 30%.';return;}
  const p=sipScenario({monthly:read('monthly'),years:read('years'),rate:read('rate'),step:read('step')});
  if(!p){out.textContent='Enter valid assumptions: 1–50 whole years, return −50% to 40%, step-up 0–30%, non-negative monthly SIP.';return}
- out.innerHTML=`<div class='ur'><span>Without step-up</span><div style='text-align:right'><b>${cr(p.flat)}</b>${realNote(p.flat,inflation,years)}</div></div><div class='ur'><span>With step-up</span><div style='text-align:right'><b>${cr(p.value)}</b>${realNote(p.value,inflation,years)}</div></div><div class='ur'><span>Additional projected corpus</span><div style='text-align:right'><b>${cr(p.extra)}</b>${realNote(p.extra,inflation,years)}</div></div><div class='ur'><span>Total contributions with step-up</span><b>${cr(p.invested)}</b></div><div class='ur'><span>Final-year monthly SIP</span><div style='text-align:right'><b>${cr(p.finalMonthly)}</b>${realNote(p.finalMonthly,inflation,years-1)}</div></div><h3>Recorded contribution consistency</h3><p class='mut'>Between first and last recorded SIP month only. Missing months may reflect pauses or incomplete imports, not failed payments.</p>`+sipConsistency(sips()).map(x=>`<div class='ur'><span>${sipLabel(x)}</span><b>${x.coverage===null?'N/A':x.coverage.toFixed(2)+'%'}</b></div><p class='mut'>${x.months} of ${x.span} months recorded · ${x.missed} gaps · ${x.inferred||0} inferred instalments</p>`).join('');
+ out.innerHTML=`<div class='ur'><span>Without step-up</span><div style='text-align:right'><b>${cr(p.flat)}</b>${realNote(p.flat,inflation,years)}</div></div><div class='ur'><span>With step-up</span><div style='text-align:right'><b>${cr(p.value)}</b>${realNote(p.value,inflation,years)}</div></div><div class='ur'><span>Additional projected corpus</span><div style='text-align:right'><b>${cr(p.extra)}</b>${realNote(p.extra,inflation,years)}</div></div><div class='ur'><span>Total contributions with step-up</span><b>${cr(p.invested)}</b></div><div class='ur'><span>Final-year monthly SIP</span><div style='text-align:right'><b>${cr(p.finalMonthly)}</b>${realNote(p.finalMonthly,inflation,years-1)}</div></div>`+sipConsistencyCards(sipConsistency(sips()));
  }catch{out.textContent='Unable to calculate SIP scenarios.'}
 });
 function historicalCoverageCard(){
@@ -189,10 +189,6 @@ document.addEventListener('click',e=>{
 document.addEventListener('input',e=>{if(e.target.id==='hq'){hq=e.target.value;hlim=40;$('#hl').innerHTML=histList()}});
 const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],mlab=k=>MN[+k.slice(5,7)-1]+' '+k.slice(0,4);
 function sips(){return financialFeatures.sips(S.tx,today())}
-function sipLabel(x){
- const suffix=x.folio?' · Folio ending '+x.folio.slice(-4):'';
- return esc(x.name+suffix);
-}
 function sipAmountHistory(plan){
  const {ch:amounts,first,last,active,inferred}=plan;
  const since='Since '+mlab(first.slice(0,7));
@@ -206,14 +202,28 @@ function sipAmountHistory(plan){
  const changes=amounts.slice(1).every(([,value],i)=>value>amounts[i][1])?'step-up':'change';
  return `<details class='sip-amount-history'><summary><span>${since} · <b>${changeCount} ${changes}${changeCount===1?'':'s'}</b><small>${cr(amounts[0][1])} → ${cr(amounts.at(-1)[1])}</small></span><svg viewBox='0 0 72 24' width='72' height='24' aria-hidden='true'><path d='${path}' fill='none' stroke='currentColor' stroke-width='1.5'/></svg><span class='sip-chevron' aria-hidden='true'>⌄</span></summary><ul>${amounts.map(([month,value])=>`<li><span>${mlab(month)}</span><b>${cr(value)}</b></li>`).join('')}</ul>${notes.length?`<small>${notes.join(' · ')}</small>`:''}</details>`;
 }
-function sipCard(plan, grouped=false){
- const {name,type,folio,active,amt,n,total,missed}=plan;
+function sipFundIdentity({name,type='mf',folio}){
  const title=name.replace(/\s*\(formerly[\s\S]*?\)/gi,'').replace(/\s*[-–]?\s*\b(?:direct|regular)\b.*$/i,'').replace(/\s+fund\s*$/i,'').trim()||name;
  const category=title.match(/\b(?:flexi cap|mid cap|small cap|large cap|multi cap|hybrid|elss)\b/i)?.[0];
  const planType=name.match(/\b(direct|regular)\b/i)?.[1];
  const option=name.match(/\b(idcw|growth)\s*(?:option)?\s*$/i)?.[1];
  const tag=[planType,option].filter(Boolean).join(' · ');
- return `<article class='sipc sip-plan'><header><b>${esc(title)}</b><div><strong>${cr(amt)}</strong><small>per month</small></div></header><div class='sip-meta'>${type==='mf'&&category?`<span>${esc(category)}</span>`:''}${type==='mf'&&tag?`<span>${esc(tag)}</span>`:''}${folio?`<small>Folio ··${esc(folio.slice(-4))}</small>`:''}${active?`<span class='sip-active-badge'>Active</span>`:!grouped?`<small>Stopped</small>`:''}</div><dl class='sip-stats'><div><dt>Instalments</dt><dd>${n}</dd></div><div><dt>Invested</dt><dd>${cr(total)}</dd></div><div><dt>Skipped</dt><dd class='${missed?'sip-skipped':''}'>${missed?missed+' month'+(missed===1?'':'s'):'None'}</dd></div></dl>${sipAmountHistory(plan)}</article>`;
+ const meta=`${type==='mf'&&category?`<span>${esc(category)}</span>`:''}${type==='mf'&&tag?`<span>${esc(tag)}</span>`:''}${folio?`<small>Folio ··${esc(folio.slice(-4))}</small>`:''}`;
+ return {title:esc(title),meta};
+}
+function sipConsistencyCards(rows){
+ const card=row=>{
+  const {title,meta}=sipFundIdentity(row);
+  const recorded=row.coverage===null?'N/A':row.coverage.toFixed(2)+'%';
+  return `<article class='sipc sip-plan'><header><b>${title}</b><div><strong>${recorded}</strong><small>Recorded</small></div></header>${meta?`<div class='sip-meta'>${meta}</div>`:''}<dl class='sip-stats'><div><dt>Recorded months</dt><dd>${row.months} of ${row.span}</dd></div><div><dt>Gaps</dt><dd class='${row.missed?'sip-skipped':''}'>${row.missed}</dd></div><div><dt>Inferred instalments</dt><dd>${row.inferred||0}</dd></div></dl></article>`;
+ };
+ const group=(label,plans)=>plans.length?`<h4 class='sip-consistency-group'>${label} · ${plans.length}</h4>${plans.map(card).join('')}`:'';
+ return `<section class='sip-consistency'><h3>Recorded contribution consistency</h3><p class='mut'>Gaps are counted between the first and last recorded SIP months. They may reflect pauses or incomplete imports.</p>${group('Active',rows.filter(x=>x.active).sort((a,b)=>b.monthly-a.monthly))}${group('Stopped',rows.filter(x=>!x.active))}</section>`;
+}
+function sipCard(plan, grouped=false){
+ const {active,amt,n,total,missed}=plan;
+ const {title,meta}=sipFundIdentity(plan);
+ return `<article class='sipc sip-plan'><header><b>${title}</b><div><strong>${cr(amt)}</strong><small>per month</small></div></header><div class='sip-meta'>${meta}${active?`<span class='sip-active-badge'>Active</span>`:!grouped?`<small>Stopped</small>`:''}</div><dl class='sip-stats'><div><dt>Instalments</dt><dd>${n}</dd></div><div><dt>Invested</dt><dd>${cr(total)}</dd></div><div><dt>Skipped</dt><dd class='${missed?'sip-skipped':''}'>${missed?missed+' month'+(missed===1?'':'s'):'None'}</dd></div></dl>${sipAmountHistory(plan)}</article>`;
 }
 function sipBars(A){const nd=new Date(today()+'T00:00:00Z'),s=[];for(let i=23;i>=0;i--){const k=new Date(Date.UTC(nd.getUTCFullYear(),nd.getUTCMonth()-i,1)).toISOString().slice(0,7);s.push([k,A.reduce((a,x)=>a+(x.mo[k]||0),0)])}
 const mx=Math.max(1,...s.map(x=>x[1])),w=320/24;return `<svg viewBox='0 0 320 120' role='img' aria-label='Total SIP amount for each of the last 24 months'>${s.map(([k,v],i)=>`<rect x='${(i*w+1).toFixed(1)}' y='${(100-v/mx*88).toFixed(1)}' width='${(w-2).toFixed(1)}' height='${(v/mx*88).toFixed(1)}' rx='2' fill='${i===23?'var(--acc)':'var(--mf)'}'></rect>`).join('')}<text x='0' y='116'>${mlab(s[0][0])}</text><text x='320' y='116' text-anchor='end'>${mlab(s[23][0])}</text><text x='320' y='9' text-anchor='end'>Peak ${cr(mx)}</text></svg>`}
