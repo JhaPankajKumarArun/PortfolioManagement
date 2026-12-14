@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-portfolio-pwa-v392-holding-section-order';
+const CACHE_NAME = 'my-portfolio-pwa-v393-benchmark-card-label';
 const APP_SHELL = [
   './data/smallcap250-tri-2018-2020.json',
   './js/vendor/pdf.min.js',

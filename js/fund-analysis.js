@@ -98,10 +98,10 @@ function chartBenchmarkReplay(name,C){
 function chartBenchmarkValue(name,C){
  const replay=chartBenchmarkReplay(name,C);
  if(!replay)return '';
- const {end,bv,partial}=replay,rate=chartBenchmarkRate(name,replay);
+ const {bv,partial}=replay,rate=chartBenchmarkRate(name,replay);
  const label=fp==='MAX'?'XIRR':fp+(fp.endsWith('M')?' return':' XIRR');
  return `<div class="holding-benchmark"><small class="holding-benchmark-name" title="${esc(replay.b.name)}">${esc(replay.b.name)}</small>
- <small style="display:block;opacity:.85">${fd(end)}${partial?' · Partial':''}</small>
+ ${partial?'<small style="display:block;opacity:.85">Partial</small>':''}
  <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;column-gap:6px">
  <strong>${cr(bv)}</strong>${Number.isFinite(rate)?`<small style="white-space:nowrap">${pc(rate)} ${label}</small>`:''}</div></div>`;
 }

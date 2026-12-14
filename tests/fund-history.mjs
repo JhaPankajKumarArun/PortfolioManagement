@@ -30,9 +30,9 @@ const compare = runInNewContext(
  });
 const [hero,facts]=compare('A',comparison);
 assert.match(hero,/NIFTY 500 TRI/);
-assert.match(hero,/· Partial/);
+assert.match(hero,/>Partial</);
 assert.match(hero,/<strong>12000<\/strong>/);
-assert.match(hero,/2025-05-01/);
+assert.doesNotMatch(hero,/2025-05-01/);
 assert.match(hero,/XIRR/);
 assert.doesNotMatch(facts,/Your benchmark comparison|Benchmark TRI value/);
 assert.match(facts,/Official benchmark/);
