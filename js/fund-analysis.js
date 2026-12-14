@@ -437,6 +437,7 @@ function periodPeerTable(n,p,rate,m){
  const funds=p.rows.filter(row=>row.code!=='benchmark');
  const visible=p.rows.filter((row)=>fundPeersExpanded||row.code==='self'||row.code==='benchmark'||funds.indexOf(row)<5);
  const period=m<12?m+'M':m/12+'Y';
+ const returnLabel=period+(m>=12?' CAGR':' return');
  const held=p.rows.find(row=>row.code==='self'),benchmark=p.rows.find(row=>row.code==='benchmark');
  const difference=Number.isFinite(held?.v)&&Number.isFinite(benchmark?.v)?rate(held.v)-rate(benchmark.v):null;
  const dates=p.rows.map(row=>row.ter?.date).filter(Boolean).sort();
@@ -444,26 +445,28 @@ function periodPeerTable(n,p,rate,m){
  return `<h2>Peer comparison</h2><div class="card pad">
   <div class="peer-comparison-header">
    <div><b>${esc(p.category?catShort(p.category):'Fund category unavailable')}</b>
-   <small class="mut">${period} · ${p.loading?'Loading funds':p.valid?p.count+' comparable funds':'Peer returns unavailable'}</small></div>
+   <small class="mut">${returnLabel} · ${p.loading?'Loading funds':p.valid?p.count+' comparable funds':'Peer returns unavailable'}</small></div>
    ${difference===null?(benchmark?'':'<small class="mut">Benchmark return unavailable</small>'):`<small class="mut">Vs benchmark · ${pc(difference).replace('%','')} percentage points</small>`}
    ${PRBUSY?`<small class="mut" role="status">${esc(PRPROG)}</small>`:p.failed?`<small class="mut" role="status">Could not load ${p.failed} fund ${p.failed===1?'history':'histories'}.</small>`:''}
   </div>
-  <ul class="peer-fund-list" aria-label="${period} peer comparison">
+  <ul class="peer-fund-list" aria-label="Peer comparison by ${returnLabel}">
    ${visible.map(row=>{
     const isBenchmark=row.code==='benchmark',isHeld=row.code==='self';
     const name=isBenchmark?row.name:row.name.replace(/\s*\(formerly known as .*/i,'')
      .replace(/\s*[-–]?\s*\b(?:direct(?: plan)?\s*[-–]?\s*(?:growth(?: option)?|growth plan)|growth(?: option)?\s*[-–]?\s*direct(?: plan)?)$/i,'').trim()||row.name;
+    const houseBrand=row.house?.trim().replace(/\s+mutual fund$/i,'').toLowerCase();
+    const repeatsHouse=houseBrand&&(name.toLowerCase()+' ').startsWith(houseBrand+' ');
     const metrics=[
-     row.house,
+     repeatsHouse?null:row.house,
      Number.isFinite(row.sharpe)?'Sharpe '+row.sharpe.toFixed(2):null,
-     row.ter?'AMFI TER '+expense(row):null
+     row.ter?'TER '+expense(row):null
     ].filter(Boolean).join(' · ');
     return `<li class="pr peer-fund-card${isHeld?' me':isBenchmark?' peer-benchmark-card':''}">
      <div>${isHeld?'<small>Your fund</small>':isBenchmark?'<small>Benchmark</small>':''}
       <b title="${esc(row.name)}">${esc(name)}</b>
       ${metrics?`<small>${esc(metrics)}</small>`:''}
      </div>
-     <div class="peer-fund-return"><small>${period} ${m>=12?'CAGR':'return'}</small><strong>${pc(rate(row.v))}</strong></div>
+     <div class="peer-fund-return"><strong>${pc(rate(row.v))}</strong></div>
     </li>`;
    }).join('')}
   </ul>
