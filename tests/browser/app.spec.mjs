@@ -336,7 +336,8 @@ test('fund performance chart compares growth and switches to holding value on mo
  await expect(page.getByText('Category rankings by metric')).toHaveCount(0);
  await page.locator('[data-fund-compare-months="1"]').click();
  const peerCard=page.locator('.peer-fund-card').filter({hasText:'QA Peer Fund'});
- await expect(peerCard).toContainText('QA Mutual Fund · Sharpe 0.62');
+ await expect(peerCard).toContainText('Sharpe 0.62');
+ await expect(peerCard).not.toContainText('QA Mutual Fund');
  await expect(page.locator('.peer-comparison-header')).toContainText('1M return');
  await expect(peerCard).not.toContainText('1M return');
  await expect(peerCard).toContainText('+8.00%');
