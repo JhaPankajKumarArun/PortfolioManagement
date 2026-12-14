@@ -164,6 +164,11 @@ const costs=expenses?'<section class="card pad">'+expenses+'</section>':'';
 if(!d.verifiedAsOf)return ''+costs+'<div class="card pad"><p class="mut">AMC factsheet unavailable for this scheme.</p></div>';
 const labels={directTER:'Direct total expense ratio',regularTER:'Regular total expense ratio',directBER:'Direct base expense ratio',regularBER:'Regular base expense ratio',aum:'AUM',averageAum:'Average AUM',equityTurnoverMultiple:'Equity turnover',grossTurnoverMultiple:'Gross exposure turnover',beta:'Beta',sharpe:'Sharpe ratio',sortino:'Sortino ratio',stddev:'Standard deviation',equityTurnover:'Equity turnover',totalTurnover:'Total turnover',riskFreeRate:'Risk-free rate',ytm:'Yield to maturity',modifiedDuration:'Modified duration',macaulayDuration:'Macaulay duration',largeCap:'Large cap',midCap:'Mid cap',smallCap:'Small cap'};const b=officialBenchmark(n);const metrics=d.metrics||{};
 const rows=Object.entries(metrics).filter(([,v])=>Number.isFinite(v?.value));
+const qualityLabels={missing:'Missing',stale:'Stale',conflicting:'Conflicting',unsupported:'Unsupported',not_applicable:'Not applicable','not-applicable':'Not applicable'};
+const quality=Object.entries(d.fieldQuality||{}).filter(([,status])=>Object.hasOwn(qualityLabels,status));
+const qualityRows=Object.entries(quality.reduce((groups,[key,status])=>{(groups[qualityLabels[status]]??=[]).push(key);return groups},{}))
+ .map(([status,fields])=>`<p class="mut"><b>${esc(status)}</b> · ${fields.map(key=>esc(labels[key]||key.replace(/([a-z])([A-Z])/g,'$1 $2'))).join(', ')}</p>`).join('');
+
 const format=v=>v.value.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+(v.unit?' '+esc(v.unit):'');
 const renderMetrics=entries=>entries.map(([key,v])=>`<div><small>${esc(labels[key]||key.replace(/([a-z])([A-Z])/g,'$1 $2'))}</small><b>${format(v)}</b></div>`).join('');
 const riskKeys=['beta','sharpe','sortino','stddev','riskFreeRate'];
@@ -185,7 +190,7 @@ const managers=Array.isArray(metrics.fundManagers)?metrics.fundManagers.map(x=>t
 return `<section class="card pad fund-facts-card">
  <details class="fund-facts-info"><summary aria-label="Fund facts source and official benchmark"><h3>Fund facts <span aria-hidden="true">ⓘ</span></h3></summary>
  <p class="mut">AMC factsheet · ${esc(fd(d.verifiedAsOf))} · MutualFundDataHub</p>
- <p><small class="mut">Official benchmark</small><br><b>${esc(b?.name||'Unavailable')}</b></p>${typeof metrics.schemeType==='string'?'<p class="mut">'+esc(metrics.schemeType)+'</p>':''}</details>
+ <p><small class="mut">Official benchmark</small><br><b>${esc(b?.name||(d.benchmarkStatus==='conflicting'?'Conflicting benchmark data':'Unavailable'))}</b></p>${qualityRows||(!d.fieldQuality?'<p class="mut">Field validation details unavailable for this snapshot.</p>':'')}${typeof metrics.schemeType==='string'?'<p class="mut">'+esc(metrics.schemeType)+'</p>':''}</details>
  ${chips.length?`<div class="fund-fact-chips">${chips.map(chip=>`<span>${esc(chip)}</span>`).join('')}</div>`:''}
  ${aum||average?`<div class="fund-aum">${aum?`<small>Assets under management</small><strong>${aum.unit==='Cr'?'₹':''}${format(aum)}</strong>`:''}${average?`<small>Average AUM ${average.unit==='Cr'?'₹':''}${format(average)}</small>`:''}</div>`:''}
  ${expenseSection}
@@ -201,7 +206,7 @@ const officialHistory=new Map(),officialHistoryErrors=new Map();
 let factsheetCatalog={},mappingBusy=false,mappingCacheLoaded=false;
 const mappingExpiry=new Map();
 const benchmarkIds={'nifty 50 tri':'nifty50','nifty 500 tri':'nifty500','nifty midcap 150 tri':'midcap150','nifty smallcap 250 tri':'smallcap250','nifty liquid index a-i':'liquid-ai'};
-function officialBenchmark(n){const code=String(S.sc?.[n]||''),isin=S.isin?.[n],d=factsheetCatalog[code];if(d&&typeof d.name==='string'&&d.name.trim()&&(!isin||d.isins?.includes(isin)))return {name:d.name,id:benchmarkIds[d.name.toLowerCase()]||null,verifiedAsOf:d.verifiedAsOf,source:d.source,provider:'AMC factsheet'};return null}
+function officialBenchmark(n){const code=String(S.sc?.[n]||''),isin=S.isin?.[n],d=factsheetCatalog[code];if(d&&(!d.benchmarkStatus||d.benchmarkStatus==='validated')&&typeof d.name==='string'&&d.name.trim()&&(!isin||d.isins?.includes(isin)))return {name:d.name,id:benchmarkIds[d.name.toLowerCase()]||null,verifiedAsOf:d.verifiedAsOf,source:d.source,provider:'AMC factsheet'};return null}
 function expenseCard(history,compact=false){
  const date=Object.keys(history||{}).sort().at(-1);
  if(!date)return '';
@@ -243,7 +248,15 @@ async function ensureBenchmarkMappings(){
     const sameFund=old&&old.isins?.some(id=>fund.isins.includes(id));
     const entry=sameFund?old:{};
     if(validFactsheet&&(!entry.verifiedAsOf||date>=entry.verifiedAsOf)){
-     Object.assign(entry,{name:latest.benchmark||null,verifiedAsOf:date,source:latest.source,metrics:latest.metrics,history:fund.snapshots});
+     const conflicts=new Set(Array.isArray(latest.conflictingMetrics)?latest.conflictingMetrics:[]);
+     const fieldQuality=latest.fieldQuality&&typeof latest.fieldQuality==='object'?{...latest.fieldQuality}:null;
+     for(const key of conflicts){if(fieldQuality)fieldQuality[key]='conflicting'}
+     const metrics=Object.fromEntries(Object.entries(latest.metrics).filter(([key])=>
+      !conflicts.has(key)&&(!Object.hasOwn(fieldQuality||{},key)||fieldQuality[key]==='validated')));
+     const benchmarkStatus=latest.benchmarkStatus;
+     Object.assign(entry,{name:!benchmarkStatus||benchmarkStatus==='validated'?latest.benchmark||null:null,
+      verifiedAsOf:date,source:latest.source,metrics,history:fund.snapshots,benchmarkStatus,
+      fieldQuality,conflictingMetrics:[...conflicts],metricSources:latest.metricSources,metricPages:latest.metricPages});
     }
     if(hasExpenses)entry.expenseHistory={...entry.expenseHistory,...expenseHistory};
     entry.isins=fund.isins;
