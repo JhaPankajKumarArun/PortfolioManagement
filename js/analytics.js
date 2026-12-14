@@ -262,14 +262,7 @@ function holdingInvestorChange(h,period){
  if(!closing||closing.unmatched>1e-9||closing.rejectedActions?.length||closing.rejectedTransactions?.length)return null;
  if(Math.abs(closing.units-h.units)>Math.max(1e-6,Math.abs(h.units)*1e-8))return null;
  const openingUnits=startLot?.units??0;
- let net=0,weighted=0,moneyIn=0,moneyOut=0;
- for(const [date,cash] of closing.flows){
-  if(date<=since)continue;
-  const flow=-cash;
-  net+=flow;
-  if(flow>=0)moneyIn+=flow;else moneyOut-=flow;
-  weighted+=flow*(Date.parse(end)-Date.parse(date))/86400000/days;
- }
+ const {net,weighted,moneyIn,moneyOut}=financialFeatures.summarizePeriodFlows(closing.flows,since,end,dnum);
  const openingPrice=history.find(([d,p])=>d===since&&Number.isFinite(p)&&p>0)?.[1];
  if(openingUnits>1e-8&&(!nav||!openingPrice))return null;
  const opening=openingUnits*(openingPrice||0),abs=h.units*h.price-opening-net,capital=opening+weighted;

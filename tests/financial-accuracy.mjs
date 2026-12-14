@@ -304,3 +304,13 @@ assert.equal(historicalTax(debtAdjusted,'2024-25',30).tax,2080);
  assert.ok(mixed.open.every(h=>Number.isFinite(h.xirr)));
  assert.equal(mixed.xirr,null);
 }
+
+// Moving cash on the opening day is part of opening value. Only in-window
+// flows alter invested capital, and a closing-day withdrawal has zero weight.
+{
+ const {summarizePeriodFlows}=await import('../js/engines/performance.mjs');
+ const result=summarizePeriodFlows([
+  ['2024-01-01',-1000],['2024-01-16',-500],['2024-01-31',100],['2024-02-01',-250]
+ ],'2024-01-01','2024-01-31',d=>Date.parse(d)/86400000);
+ assert.deepEqual(result,{net:400,weighted:250,moneyIn:500,moneyOut:100,hasFlow:true});
+}

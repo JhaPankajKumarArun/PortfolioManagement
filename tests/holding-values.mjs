@@ -1,3 +1,4 @@
+import {summarizePeriodFlows} from '../js/engines/performance.mjs';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
@@ -32,7 +33,7 @@ assert.equal(point().c,10000);
 
 const {dailyHoldingAggregate,holdingInvestorChange,dailyHoldingMarkup}=runInNewContext(
  section('analytics','function holdingPeriodChange','function holdingSummaryHero')+
- '({dailyHoldingAggregate,holdingInvestorChange,dailyHoldingMarkup})',{...context,pc:x=>x+'%',fd:x=>x,holdingPeriods:['1D']});
+ '({dailyHoldingAggregate,holdingInvestorChange,dailyHoldingMarkup})',{...context,financialFeatures:{summarizePeriodFlows},pc:x=>x+'%',fd:x=>x,holdingPeriods:['1D']});
 S.tx=[buy,{...buy,name:'B'}];
 S.pxd.B=end;
 S.px={QA:55,B:120};

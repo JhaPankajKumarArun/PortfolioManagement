@@ -1,3 +1,4 @@
+import {summarizePeriodFlows} from './performance.mjs';
 import {fifoLedger} from './ledger.mjs';
 import {resolvePrice,normalizeHistoricalPrice} from './valuation.mjs';
 const PA_RF=0.065;
@@ -21,7 +22,8 @@ function calculateRiskSeries(S,end,dnum,price){const invalid=fifoLedger(S.tx,end
  for(let guard=0;guard<1200;guard++){let d=paMonthEnd(`${y}-${String(m+1).padStart(2,'0')}-01`);if(d>end)d=end;if(!dates.length||dates[dates.length-1]!==d)dates.push(d);if(d===end)break;m++;if(m>11){m=0;y++}}
  const points=[],missingSet=new Set();let prev=null,index=100;
  dates.forEach(d=>{const v=riskPortfolioAt(S,price,d);v.missing.forEach(n=>missingSet.add(n));if(v.missing.length){prev=null;points.length=0;index=100;return}
- if(prev){const flows=fifoLedger(tx,d,S.corporateActions??[]).flatMap(h=>h.flows).filter(([date])=>date>prev.d&&date<=d).map(([date,flow])=>({date,amt:-flow}));const net=flows.reduce((a,x)=>a+x.amt,0),span=Math.max(1,dnum(d)-dnum(prev.d)),weighted=flows.reduce((a,x)=>a+x.amt*(dnum(d)-dnum(x.date))/span,0),den=prev.value+weighted;
+ if(prev){const flows=fifoLedger(tx,d,S.corporateActions??[]).flatMap(h=>h.flows);
+ const {net,weighted}=summarizePeriodFlows(flows,prev.d,d,dnum),den=prev.value+weighted;
  const r=den>0?(v.value-prev.value-net)/den:null;if(r!==null&&Number.isFinite(r)&&r>-1){index*=1+r;points.push({d,value:v.value,r,index})}else{points.length=0;index=100;if(v.value>0)points.push({d,value:v.value,r:null,index:100})}
  }else if(v.value>0){points.push({d,value:v.value,r:null,index:100})}
  prev={d,value:v.value};
