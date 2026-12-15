@@ -16,7 +16,7 @@ params.PWH.A=[[start,100],['2025-01-20',110]];
 assert.equal(calculatePerformance(params,start,end).est,true);
 const src=readFileSync(new URL('../js/performance.js',import.meta.url),'utf8');
 const daily=runInNewContext(src.slice(src.indexOf('function authoritativeDaily'),src.indexOf('function calendarDayPerformance'))+'authoritativeDaily',{
- sharedDailySession:()=>null,dailyHoldingAggregate:()=>({changes:[{h:{},c:{}},{h:{},c:{}}],count:2,total:2,aligned:false}),dayAdd:()=>start,perfEnd:()=>end
+ sharedDailySession:()=>null,today:()=>end,dailyHoldingAggregate:()=>({changes:[{h:{},c:{}},{h:{},c:{}}],count:2,total:2,aligned:false}),dayAdd:()=>start,perfEnd:()=>end
 });
 assert.equal(daily({open:[]}).hist,false);
 assert.equal(daily({open:[]}).mixed,true);
@@ -45,3 +45,17 @@ assert.equal(shared.start,'2026-12-10');
 assert.equal(shared.end,'2026-12-11');
 assert.equal(shared.gain,5);
 assert.equal(shared.pct,2.5);
+
+const observedDaily=runInNewContext(src.slice(src.indexOf('function authoritativeDaily'),src.indexOf('function calendarDayPerformance'))+'authoritativeDaily',{
+ today:()=> '2026-12-14',dayAdd:(date,offset)=>new Date(Date.parse(date)+offset*864e5).toISOString().slice(0,10),
+ sharedDailySession:()=>{throw Error('A common closing date should use the last published NAVs');},
+ dailyHoldingAggregate:()=>({start:'2026-12-11',end:'2026-12-14',count:2,total:2,gain:-4.1692,capital:4610,
+  changes:[
+   {h:{name:'Liquid',units:1,price:4510.7552},c:{since:'2026-12-13',end:'2026-12-14',opening:4509.9244,net:0,abs:.8308,capital:4509.9244,moneyIn:0,moneyOut:0}},
+   {h:{name:'Equity',units:1,price:95},c:{since:'2026-12-11',end:'2026-12-14',opening:100,net:0,abs:-5,capital:100,moneyIn:0,moneyOut:0}},
+  ]}),
+})({});
+assert.equal(observedDaily.mixed,false);
+assert.equal(observedDaily.previousDatesDiffer,true);
+assert.equal(observedDaily.rows[0].start,'2026-12-13');
+assert.ok(Math.abs(observedDaily.gain-(4510.7552-4509.9244+95-100))<1e-9);
