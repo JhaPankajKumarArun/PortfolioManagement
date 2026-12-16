@@ -59,3 +59,15 @@ assert.equal(observedDaily.mixed,false);
 assert.equal(observedDaily.previousDatesDiffer,true);
 assert.equal(observedDaily.rows[0].start,'2026-12-13');
 assert.ok(Math.abs(observedDaily.gain-(4510.7552-4509.9244+95-100))<1e-9);
+
+const dailyWithPendingPrices=runInNewContext(src.slice(src.indexOf('function authoritativeDaily'),src.indexOf('function calendarDayPerformance'))+'authoritativeDaily',{
+ dailyHoldingAggregate:()=>({changes:[],count:0,total:2}),
+ sharedDailySession:()=>shared,
+})({open:[{valuation:{date:'2026-12-14'}},{valuation:{date:'2026-12-11'}}]});
+assert.equal(dailyWithPendingPrices.staleSession,true);
+assert.equal(dailyWithPendingPrices.latestHoldingDate,'2026-12-14');
+const renderDaily=runInNewContext(src.slice(src.indexOf('function overviewDayChange'),src.indexOf('function performanceReconciliation'))+'overviewDayChange',{
+ authoritativeDaily:()=>dailyWithPendingPrices,holdingChangeAmount:String,fd:String,pc:String,
+});
+assert.match(renderDaily({}),/Last complete 1D change/);
+assert.match(renderDaily({}),/2026-12-10 – 2026-12-11 · Awaiting NAVs for 2026-12-14/);
