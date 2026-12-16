@@ -6,7 +6,7 @@ import {once} from 'node:events';
 
 test('verified release upgrade waits for the other tab and preserves saved transactions',async({page,context})=>{
  const html=readFileSync('index.html','utf8'),worker=readFileSync('sw.js','utf8');
- const nextHTML=html.replace('>v413</small>','>Upgrade fixture</small>');
+ const nextHTML=html.replace('>v414</small>','>Upgrade fixture</small>');
  const digest=createHash('sha256').update(nextHTML).digest('hex');
  const nextWorker=worker.replace(/const CACHE_NAME = '[^']+'/,"const CACHE_NAME = 'my-portfolio-pwa-upgrade-fixture'")
   .replace(/("\.\/index\.html":")[a-f0-9]+/,(_,prefix)=>prefix+digest);

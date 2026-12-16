@@ -62,7 +62,7 @@ assert.ok(Math.abs(observedDaily.gain-(4510.7552-4509.9244+95-100))<1e-9);
 
 const dailyWithPendingPrices=runInNewContext(src.slice(src.indexOf('function authoritativeDaily'),src.indexOf('function calendarDayPerformance'))+'authoritativeDaily',{
  dailyHoldingAggregate:()=>({changes:[],count:0,total:2}),
- sharedDailySession:()=>shared,
+ sharedDailySession:()=>shared,dayAdd:()=>'2026-12-13',perfCalc:()=>({hist:true}),
 })({open:[{valuation:{date:'2026-12-14'}},{valuation:{date:'2026-12-11'}}]});
 assert.equal(dailyWithPendingPrices.staleSession,true);
 assert.equal(dailyWithPendingPrices.latestHoldingDate,'2026-12-14');
@@ -71,3 +71,14 @@ const renderDaily=runInNewContext(src.slice(src.indexOf('function overviewDayCha
 });
 assert.match(renderDaily({}),/Last complete 1D change/);
 assert.match(renderDaily({}),/2026-12-10 – 2026-12-11 · Awaiting NAVs for 2026-12-14/);
+
+const getProvisional=runInNewContext(src.slice(src.indexOf('function authoritativeDaily'),src.indexOf('function calendarDayPerformance'))+'authoritativeDaily',{
+ dailyHoldingAggregate:()=>({changes:[],count:0,total:2}),
+ sharedDailySession:()=>shared,
+ dayAdd:()=> '2026-12-13',
+ perfCalc:(_,start,end)=>({start,end,hist:false,rows:[{}],gain:-33000}),
+});
+const provisional=getProvisional({open:[{valuation:{date:'2026-12-14'}},{valuation:{date:'2026-12-11'}}]});
+assert.equal(provisional.end,'2026-12-14');
+assert.equal(provisional.gain,-33000);
+assert.equal(provisional.provisional,true);
