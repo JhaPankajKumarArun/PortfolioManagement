@@ -95,7 +95,7 @@ if(accounts&&(folio?accounts.has(''):[...accounts.keys()].some(Boolean))){
 }
 fresh.push(trade)});return{fresh,skip,dup,upd,matched}}
 function importTradeRow(t){
- return `<p class='mut'>${esc(t.date)} ${t.side==='buy'?'Buy':'Sell'} ${esc(t.units)} ${esc(t.name)} at ₹${esc(t.price)}${t.folio?' · Folio '+esc(t.folio):''}${t.fee?' · Fees ₹'+esc(t.fee):''}</p>`;
+ return `<p class='mut'>${esc(t.date)} ${t.side==='buy'?'Buy':'Sell'} ${esc(t.units)} ${esc(t.name)} at ₹${esc(Number.isFinite(t.price)?t.price.toFixed(4):t.price)}${t.folio?' · Folio '+esc(t.folio):''}${t.fee?' · Fees ₹'+esc(t.fee):''}</p>`;
 }
 function importIssueRow(x,opening){
  const t=x.t||{},units=Number.isFinite(t.units)?esc(t.units)+' units':'Units not recognized';
@@ -104,11 +104,11 @@ function importIssueRow(x,opening){
  const balance=Number.isFinite(t.balance)?' · Balance '+esc(t.balance)+' units':'';
  const details=x.description?' · '+esc(x.description):'';
  const source=x.line?' · Extracted row '+esc(x.line):'';
- const guidance=x.code==='CAS reversal needs review'?'Review the original CAS entry; the app cannot safely account for this reversal or rejection.':
+ const guidance=x.reason|| (x.code==='CAS reversal needs review'?'Review the original CAS entry; the app cannot safely account for this reversal or rejection.':
   x.code.startsWith('Unsupported')?'Review the original CAS distribution.':
   opening?.[t.name]>0?'CAS opening balance: '+opening[t.name].toFixed(3)+' units. Original purchase dates and costs are not in this statement.':
-  'Review the affected transaction.';
- return `<p class='err'>${esc(x.code)}: ${esc(t.name||'Unknown holding')} · ${esc(t.date||'')} · ${units}${amount}${nav}${balance}${details}${source}. ${esc(guidance)}</p>`;
+  'Review the affected transaction.');
+ return `<p class='err'>${esc(x.code)}: ${esc(t.name||'Unknown holding')} · ${esc(t.date||'')} · ${units}${amount}${nav}${balance}${details}${source}. ${esc(guidance)}</p>${x.confirmNoNetCharge?`<div class='card pad'><p class='mut'>Matching SIP purchase: ${esc(x.confirmNoNetCharge.date)} · ₹${esc(x.confirmNoNetCharge.amount.toFixed(2))} · ${esc(x.confirmNoNetCharge.units)} units${x.confirmNoNetCharge.fee?' · Stamp duty/fees ₹'+esc(x.confirmNoNetCharge.fee.toFixed(2)):''}. Confirm only if your bank/statement verifies that the SIP was cancelled with no net debit or non-refundable charge.</p><button type='button' class='btn ghost' data-a='cas-confirm-cancelled' data-row='${esc(x.line)}'>Confirm failed SIP — no net charge</button></div>`:''}`;
 }
 function impPrev(){const r=IM.res;if(!r)return '';if(r.err)return `<p class='err'>${esc(r.err)}</p>`;
 return `<div class='card' style='margin-top:12px;padding:14px 16px'>${r.partialWarning?`<p class='err'>${esc(r.partialWarning)}</p>`:''}<p><b>${r.fresh.length} new</b> transactions ready${r.dup?`, ${r.dup} already in your portfolio`:''}${r.skip.length?`, ${r.skip.length} rows skipped`:''}.</p>${r.fresh.slice(0,4).map(importTradeRow).join('')}
@@ -170,7 +170,64 @@ function casReviewFields(tokens){
  if(!vals.every(Number.isFinite)||vals[2]<0||vals[3]<0)return null;
  return {amount:vals[0],units:vals[1],nav:vals[2],balance:vals[3]};
 }
-function casParse(L){const rows=[],px={},isins={},pxd={},opening={},unhandled=[],skip=[];let cur='',prev='',folio='',reportedBalance=null;const nn=s=>num(String(s).split('(').join('').split(')').join(''));
+// A rejected SIP is a cancellation of the identified allotment, not a sale.
+// Pair only explicit negative SIP rejections with a unique earlier positive SIP in
+// the same named scheme and folio; verify every intervening reported unit balance.
+function reconcileCasSipRejections(rows,facts,unhandled,skip,confirmedNoCharge){
+ const nearUnits=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-6;
+ const nearMoney=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a-b)<=1e-7;
+ const sameAccount=(a,b)=>a.name===b.name&&String(a.folio??'')===String(b.folio??'');
+ const isSip=s=>/\b(?:systematic\s+investment|sip)\b/i.test(s);
+ const signedRejection=x=>x.code==='CAS reversal needs review'&&isSip(x.description)&&x.t.amount<0&&x.t.units<0&&x.t.nav>0;
+ const cancelled=new Set();
+ for(const issue of unhandled){
+  if(!signedRejection(issue))continue;
+  const t=issue.t;
+  if(!t.folio){issue.reason='SIP rejection has no identified folio. Review the original statement.';continue}
+  const accountRows=rows.filter(r=>sameAccount(r,t)&&facts.get(r)?.line<issue.line&&!cancelled.has(r));
+  const candidates=accountRows.filter(r=>{
+   const m=facts.get(r),f=m?.fields,days=(Date.parse(t.date)-Date.parse(r.date))/864e5;
+   return r.side==='buy'&&r.sip&&isSip(m.label)&&f?.amount>0&&f.units>0&&
+    days>=0&&days<=45&&nearUnits(f.units,-t.units)&&nearMoney(f.nav,t.nav);
+  });
+  if(candidates.length!==1){issue.reason=candidates.length?'More than one matching SIP purchase was found; cancellation is ambiguous.':'No matching positive SIP purchase (same folio, units and NAV) was found within the previous 45 days. Import the detailed CAS containing both entries.';continue}
+  const purchase=candidates[0],meta=facts.get(purchase),f=meta.fields;
+  const priorBalance=f.balance-f.units;
+  let balance=f.balance;
+  let verified=priorBalance>=-1e-6&&(meta.before===null||nearUnits(meta.before,priorBalance));
+  const later=accountRows.filter(r=>facts.get(r).line>meta.line);
+  // Do not remove a lot that may already have participated in another sale.
+  for(const r of later){
+   const m=facts.get(r),v=m.fields;
+   if(r.side!=='buy'||!v||v.units<=0||v.amount<=0||r.date<purchase.date||r.date>t.date||(m.before!==null&&!nearUnits(m.before,balance))||!nearUnits(v.balance,balance+v.units)){verified=false;break}
+   balance=v.balance;
+  }
+  if(unhandled.some(other=>other!==issue&&sameAccount(other.t||{},t)&&other.line>meta.line&&other.line<issue.line))verified=false;
+  if(!verified||(issue.before!==null&&!nearUnits(issue.before,balance))||!nearUnits(t.balance,balance+t.units)){
+   issue.reason='A matching SIP was found, but its running unit balances or intervening transactions cannot be reconciled safely.';continue
+  }
+  // Older app versions may already contain one or both legs. Never silently
+  // delete/change saved transactions or import the other leg a second time.
+  const stored=(S.sample?[]:S.tx).some(r=>r.type==='mf'&&r.name===t.name&&(!r.folio||r.folio===t.folio)&&
+    ((r.side==='buy'&&r.date===purchase.date&&nearUnits(r.units,purchase.units))||
+     (r.side==='sell'&&r.date===t.date&&nearUnits(r.units,-t.units))));
+  if(stored){issue.reason='A matching purchase or reversal is already saved in your portfolio. Reconcile the existing history before cancelling it; no stored transaction was changed.';continue}
+  if(issue.sameDayDuty&&later.length){issue.reason='A stamp-duty entry near the reversal may belong to an intervening purchase. Review the original statement before importing.';continue}
+  const cashMismatch=!nearMoney(f.amount,-t.amount);
+  const possibleCharge=(purchase.fee||0)>0||issue.sameDayDuty||cashMismatch;
+  if(possibleCharge&&!confirmedNoCharge.includes(issue.line)){
+   issue.reason='Matching SIP and unit balances verified. The cash amounts or possible stamp duty need a local no-net-charge confirmation.';
+   issue.confirmNoNetCharge={date:purchase.date,amount:f.amount,units:f.units,fee:purchase.fee||0};
+   continue
+  }
+  cancelled.add(purchase);issue.cancelled=true;
+  skip.push([meta.line,'Cancelled SIP allotment matched to rejection at row '+issue.line+'; no investment or redemption recorded.']);
+  skip.push([issue.line,'Cancelled SIP rejection matched to purchase at row '+meta.line+'.'+(possibleCharge?' No net debit or charge confirmed locally.':' No net amount or units.')]);
+ }
+ for(let i=rows.length-1;i>=0;i--)if(cancelled.has(rows[i]))rows.splice(i,1);
+ for(let i=unhandled.length-1;i>=0;i--)if(unhandled[i].cancelled)unhandled.splice(i,1);
+}
+function casParse(L,confirmedNoCharge=[]){const rows=[],px={},isins={},pxd={},opening={},unhandled=[],skip=[],facts=new WeakMap();let cur='',prev='',folio='',reportedBalance=null;const nn=s=>num(String(s).split('(').join('').split(')').join(''));
 L.forEach((l,i)=>{l=l.replace(/\s+/g,' ').trim().replace(/ISIN\s*:\s*/i,'ISIN: ').replace(/^(\d{1,2})\s*-\s*([A-Za-z]{3})\s*-\s*(\d{4})/,'$1-$2-$3').replace(/\(\s+([\d,.]+)\s*\)/g,'($1)').replace(/\(([\d,.]+)\s+\)/g,'($1)');const tk=l.split(' ').filter(Boolean),k=l.indexOf('ISIN:');
 const fm=l.match(/\bFolio\s*(?:No\.?|Number)?\s*[:.]?\s*([0-9]+(?:\s*\/\s*[0-9]+)?)/i);if(fm){folio=fm[1].replace(/\s/g,'');cur='';reportedBalance=null;prev=l;return}
 if(k>0){reportedBalance=null;let nm=l.slice(0,k).trim();if(nm.length<8)nm=(prev+' '+nm).trim();cur=cleanName(nm);let is=l.slice(k+5).trim().split('(')[0].trim().split(' ')[0];if(is.length<12&&L[i+1])is+=L[i+1].split('(')[0].trim().split(' ')[0];is=is.toUpperCase();if(/^INF[A-Z0-9]{9}$/.test(is)){const matches=Object.keys(S.isin||{}).filter(n=>String(S.isin[n]).toUpperCase()===is);if(matches.length===1)cur=matches[0];else if(!matches.length){const prior=Object.keys(isins).find(n=>isins[n]===is);if(prior)cur=prior;}isins[cur]=is;}const key=n=>cleanName(n).toLowerCase().replace(/[^a-z0-9]/g,'').replace(/directplan/g,'direct').replace(/regularplan/g,'regular').replace(/growthoption/g,'growth');const candidates=[...new Set(S.tx.filter(t=>t.type==='mf').map(t=>t.name))].filter(n=>key(n)===key(cur)&&(!S.isin?.[n]||!isins[cur]||S.isin[n]===isins[cur]));if(candidates.length===1&&candidates[0]!==cur){const id=isins[cur];delete isins[cur];cur=candidates[0];if(id)isins[cur]=id;}prev=l;return}
@@ -191,22 +248,34 @@ if(d&&cur){
    // Only explicit zero cash and zero units are innocuous. Do not infer zero
    // from missing PDF text, or ignore a potentially associated stamp duty.
    const next=(L.slice(i+1).find(line=>line.trim())||'').replace(/\s+/g,' ').trim().replace(/^(\d{1,2})\s*-\s*([A-Za-z]{3})\s*-\s*(\d{4})/,'$1-$2-$3');
-   const sameDayDuty=/stamp duty/i.test(next)&&pd(next.split(' ')[0])===d;
+   const nextDate=pd(next.split(' ')[0]);
+   const sameDayDuty=/stamp duty/i.test(next)&&(!nextDate||nextDate===d);
    if(code==='CAS reversal needs review'&&fields&&/\b(?:reversal|reject(?:ed|ion)?)\b/i.test(label)&&fields.amount===0&&fields.units===0&&(reportedBalance===null||Math.abs(fields.balance-reportedBalance)<=1e-9)&&!sameDayDuty){
     skip.push([i+1,'Nonfinancial CAS reversal/rejection: explicit zero amount and zero units.']);
    }else{
-    unhandled.push({code,t:{name:cur,date:d,folio,...(fields||{})},description:label||(/\breversal\b/i.test(description)?'Reversal':code==='CAS reversal needs review'?'Rejection':'Distribution'),line:i+1});
+    unhandled.push({code,t:{name:cur,date:d,folio,...(fields||{})},description:label||(/\breversal\b/i.test(description)?'Reversal':code==='CAS reversal needs review'?'Rejection':'Distribution'),line:i+1,before:reportedBalance,sameDayDuty});
    }
    reportedBalance=fields?.balance??null;prev=l;return
   }
 }
 if(d&&cur&&l.includes('Stamp Duty')){const f=nn(tk[tk.length-1]),r0=rows[rows.length-1];if(r0&&r0.name===cur&&(r0.folio??'')===folio&&r0.date===d&&f>0)r0.fee=(r0.fee||0)+f;prev=l;return}
-if(d&&cur){reportedBalance=casReviewFields(tk)?.balance??null;const t=tk.slice(-4);if(t.length===4&&t.every(s=>/^\(?[-−]?[\d,]+(?:\.\d+)?\)?$/.test(s)&&Number.isFinite(nn(s)))){const sell=t[0][0]==='('||t[1][0]==='('||t[1][0]==='-',u=Math.abs(nn(t[1])),a=Math.abs(nn(t[0]));let p=nn(t[2]);if(!(p>0)&&u>0)p=a/u;if(u>0&&p>0)rows.push({type:'mf',side:sell?'sell':'buy',name:cur,date:d,units:u,price:a>0?a/u:p,casNav:p,...(folio?{folio}:{}),sip:!sell&&/sip|systematic|sys[.]/i.test(l)})}}
+if(d&&cur){const before=reportedBalance,fields=casReviewFields(tk);reportedBalance=fields?.balance??null;const t=tk.slice(-4);if(t.length===4&&t.every(s=>/^\(?[-−]?[\d,]+(?:\.\d+)?\)?$/.test(s)&&Number.isFinite(nn(s)))){const sell=t[0][0]==='('||t[1][0]==='('||t[1][0]==='-',u=Math.abs(nn(t[1])),a=Math.abs(nn(t[0]));let p=nn(t[2]);if(!(p>0)&&u>0)p=a/u;if(u>0&&p>0){const row={type:'mf',side:sell?'sell':'buy',name:cur,date:d,units:u,price:a>0?a/u:p,casNav:p,...(folio?{folio}:{}),sip:!sell&&/sip|systematic|sys[.]/i.test(l)};rows.push(row);facts.set(row,{fields,before,label:tk.slice(1,-4).join(' '),line:i+1})}}}
 prev=l});
+reconcileCasSipRejections(rows,facts,unhandled,skip,confirmedNoCharge);
 if(!rows.length&&!unhandled.length&&!skip.length)return{err:'No fund transactions found. Make sure this is a detailed CAS (with transactions), not a summary, from CAMS, KFintech or MFCentral. Demat statements for stocks aren’t supported yet.'};
 const identity=t=>JSON.stringify([t.type,t.name,t.date,t.side,+t.units.toFixed(3),+Number(t.casNav??t.price).toFixed(2),String(t.folio??'')]);const legacyIdentity=t=>identity({...t,folio:''});const have=new Map(),legacy=new Set(),conflicts=[],migration=[],amountUpdates=[];(S.sample?[]:S.tx).forEach((t,i)=>{const k=identity(t);if(!t.folio)legacy.add(legacyIdentity(t));(have.get(k)||have.set(k,[]).get(k)).push(i)});let dup=0;const upd=[],usedF=new Set(),fupd=[];
-const fresh=rows.filter(r=>{const k=identity(r);if(r.folio&&legacy.has(legacyIdentity(r))&&!have.get(k)?.length){const candidates=have.get(legacyIdentity(r))||[];const matches=rows.filter(x=>legacyIdentity(x)===legacyIdentity(r));if(candidates.length===1&&matches.length===1&&!(S.taxBasisAdjustments||[]).length){const j=candidates.shift();migration.push([j,r.folio]);if(!(S.taxBasisAdjustments||[]).length)amountUpdates.push([j,r.price,r.casNav]);dup++;return false}conflicts.push({code:'legacy-folio-reconciliation-required',t:r});return false}if(have.get(k)?.length){dup++;const j=have.get(k).shift();if(S.tx[j].price!==r.price||S.tx[j].casNav!==r.casNav){if((S.taxBasisAdjustments||[]).length){conflicts.push({code:'CAS amount correction requires tax basis review',t:r});return false}amountUpdates.push([j,r.price,r.casNav])}if(r.sip&&!S.tx[j].sip)upd.push(j);if(r.fee&&!S.tx[j].fee&&!usedF.has(j)){usedF.add(j);fupd.push([j,r.fee])}return false}return true});const base=(S.sample?[]:S.tx).map((t,i)=>{const m=migration.find(x=>x[0]===i);return m?{...t,folio:m[1]}:t}),combined=[...base,...fresh],issues=integrity.blockingIssues(integrity.auditTransactions(combined,today(),S.corporateActions||[]));const unresolved=[...unhandled,...conflicts,...issues.map(x=>({code:x.code,t:combined[x.row-1]}))];return{fresh,skip,dup,px,upd,isins,pxd,fupd,unresolved,opening,migration,amountUpdates}}
+const fresh=rows.filter(r=>{const k=identity(r);if(r.folio&&legacy.has(legacyIdentity(r))&&!have.get(k)?.length){const candidates=have.get(legacyIdentity(r))||[];const matches=rows.filter(x=>legacyIdentity(x)===legacyIdentity(r));if(candidates.length===1&&matches.length===1&&!(S.taxBasisAdjustments||[]).length){const j=candidates.shift();migration.push([j,r.folio]);if(!(S.taxBasisAdjustments||[]).length)amountUpdates.push([j,r.price,r.casNav]);dup++;return false}conflicts.push({code:'legacy-folio-reconciliation-required',t:r});return false}if(have.get(k)?.length){dup++;const j=have.get(k).shift();if(S.tx[j].price!==r.price||S.tx[j].casNav!==r.casNav){if((S.taxBasisAdjustments||[]).length){conflicts.push({code:'CAS amount correction requires tax basis review',t:r});return false}amountUpdates.push([j,r.price,r.casNav])}if(r.sip&&!S.tx[j].sip)upd.push(j);if(r.fee&&!S.tx[j].fee&&!usedF.has(j)){usedF.add(j);fupd.push([j,r.fee])}return false}return true});const base=(S.sample?[]:S.tx).map((t,i)=>{const m=migration.find(x=>x[0]===i);return m?{...t,folio:m[1]}:t}),combined=[...base,...fresh],issues=integrity.blockingIssues(integrity.auditTransactions(combined,today(),S.corporateActions||[]));const unresolved=[...unhandled,...conflicts,...issues.map(x=>({code:x.code,t:combined[x.row-1]}))];return{fresh,skip,dup,px,upd,isins,pxd,fupd,unresolved,opening,migration,amountUpdates,...(unhandled.some(x=>x.confirmNoNetCharge)?{casReviewLines:L,confirmedNoCharge:[...confirmedNoCharge]}:{})}}
 document.addEventListener('click',e=>{if(!e.target.closest('[data-a=caspartial]'))return;const r=IM.res;if(!r?.unresolved?.length)return;const excluded=new Set(r.unresolved.map(x=>x.t?.name));if(r.unresolved.some(x=>x.code!=='oversold'||!r.opening?.[x.t?.name]))return;const fresh=r.fresh.filter(t=>!excluded.has(t.name));const base=S.sample?[]:S.tx;const combined=[...base,...fresh];if(integrity.blockingIssues(integrity.auditTransactions(combined,today(),S.corporateActions||[])).length)return;const skipped=r.fresh.length-fresh.length;if(!confirm('Import only validated transactions? '+skipped+' transactions from incomplete schemes will be excluded. Lifetime gains, tax and XIRR will remain incomplete. Keep the original CAS for later reconciliation.'))return;const filter=o=>Object.fromEntries(Object.entries(o||{}).filter(([n])=>!excluded.has(n)));IM.res={...r,fresh,px:filter(r.px),pxd:filter(r.pxd),isins:filter(r.isins),upd:[],fupd:[],migration:[],amountUpdates:[],unresolved:[],partialWarning:skipped+' transactions excluded from '+[...excluded].join(', ')+'. Lifetime returns and tax history remain incomplete.'};$('#imp').innerHTML=impPrev();});
+// The user may verify a fully matched failed SIP with a possible fee locally.
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-a=cas-confirm-cancelled]');if(!el)return;
+ const r=IM.res,id=Number(el.dataset.row);
+ const issue=r?.unresolved?.find(x=>x.line===id&&x.confirmNoNetCharge);
+ if(!issue||!Array.isArray(r.casReviewLines))return;
+ if(!confirm('Confirm that the matching original SIP was fully cancelled, with no actual net bank debit, stamp duty or other charge. If any money was retained, do not confirm.'))return;
+ IM.res=casParse(r.casReviewLines,[...new Set([...(r.confirmedNoCharge||[]),id])]);
+ $('#imp').innerHTML=impPrev();
+});
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-a=pdfgo]');if(!el)return;const f=$('#pdff').files[0],m=$('#pdfm');if(!f){m.textContent='Choose your CAS PDF first.';return}
 if(window.__pb)return;window.__pb=1;const owner=S,password=$('#pdfp').value;IM.res=null;if($('#imp'))$('#imp').innerHTML='';el.disabled=true;m.textContent='Reading the statement…';try{const L=await pdfText(await f.arrayBuffer(),password,status=>{if(m.isConnected)m.textContent=status});if(S!==owner||!m.isConnected)return;IM.res=casParse(L);m.textContent=IM.res.err?'PDF opened successfully; '+L.length+' text lines extracted. Transaction recognition failed.':'';$('#imp').innerHTML=impPrev();$('#imp').scrollIntoView({block:'center'})}catch(x){m.textContent=x&&x.name==='PasswordException'?($('#pdfp').value?'That password didn’t work. Use the one you set when requesting the statement.':'This statement is locked. Enter its password above, then tap Read statement.'):String(x&&x.message).indexOf('load')===0?'Couldn’t load the PDF reader. Check your connection and try again.':'Couldn’t read this PDF ('+(x&&(x.message||x.name)||'unknown error')+'). Try the detailed CAS from CAMS, KFintech or MFCentral.'}finally{window.__pb=0;el.disabled=false;if(m.isConnected&&$('#pdfp'))$('#pdfp').value=''}});
 document.addEventListener('change',e=>{if(e.target.id==='pdff'&&e.target.files[0]){const m=$('#pdfm');if(m)m.textContent='PDF selected. Enter its password if required, then tap Read statement.';IM.res=null;if($('#imp'))$('#imp').innerHTML='';}if(e.target.id==='csvf'&&e.target.files[0]){if(/pdf/i.test(e.target.files[0].name+e.target.files[0].type)){IM.res={err:'That file is a PDF. Use the CAS PDF box above and tap Read statement.'};$('#imp').innerHTML=impPrev();return}const rd=new FileReader();rd.onload=()=>{$('#csvt').value=rd.result;IM.res=impParse(rd.result);$('#imp').innerHTML=impPrev()};rd.readAsText(e.target.files[0])}});

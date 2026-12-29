@@ -447,3 +447,30 @@ test('holding details show ELSS controls only for applicable funds',async({page}
  await expect(page.locator('#h-elss')).toBeChecked();
  await expect(page.locator('#sheet')).toContainText('locked');
 });
+
+test('rejected SIP is cancelled locally without creating a redemption; fee confirmation is explicit',async({page})=>{
+ await seed(page);await page.goto(base);await nav(page,'data','Data management','more');
+ const lines=[
+  'Folio No: 0001','QA Rejection Fund Direct Growth ISIN: INF000000001',
+  '01-Jan-2026 Purchase 1000 10 100 10',
+  '05-Jan-2026 Systematic Investment (1) 2499.50 125.125 19.976 135.125',
+  '05-Jan-2026 Stamp Duty 0.50',
+  '09-Jan-2026 Systematic Investment Rejection (1) (2499.50) (125.125) 19.976 10'
+ ];
+ await page.evaluate(lines=>{IM.res=casParse(lines);document.querySelector('#imp').innerHTML=impPrev()},lines);
+ const review=page.locator('[data-a="cas-confirm-cancelled"]');
+ await expect(review).toBeVisible();
+ await expect(page.locator('[data-a="impgo"]')).toHaveCount(0);
+ page.once('dialog',d=>d.dismiss());await review.click();
+ await expect(review).toBeVisible();
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).tx)).toEqual(fixture.tx);
+ page.once('dialog',d=>d.accept());await review.click();
+ await expect(page.locator('#imp')).toContainText('Cancelled SIP');
+ await expect(page.locator('[data-a="impgo"]')).toBeVisible();
+ await page.locator('[data-a="impgo"]').click();
+ await expect(page.locator('#ttl')).toHaveText('Overview');
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio-v1')).tx);
+ expect(saved).toHaveLength(2);
+ expect(saved.filter(t=>t.type==='mf')).toMatchObject([{side:'buy',units:10,price:100,date:'2026-01-01'}]);
+ expect(saved.some(t=>t.side==='sell')).toBe(false);
+});
