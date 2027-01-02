@@ -196,9 +196,13 @@ function overviewPerformance(C){const chartSeries=pxSeries(C);
 
 function overviewDayChange(C){
  const r=authoritativeDaily(C);
- if(r.hist||r.mixed)return '<span>1D change · Awaiting matching prices</span>';
+ // Mixed NAV intervals are still valid per-holding daily changes. Show their
+ // aggregate, but label it clearly so it is not mistaken for one shared session.
+ if(r.hist||!Number.isFinite(r.gain))return '<span>1D change · Awaiting matching prices</span>';
  const direction=r.gain>0?'up':r.gain<0?'down':'flat';
- return `<span class="day-change-label">${r.provisional?'Provisional 1D change':r.staleSession?'Last complete 1D change':'1D change'}</span><strong class="day-change-${direction}">${holdingChangeAmount(r.gain)}${r.pct===null?'':' ('+pc(r.pct)+')'}</strong><small>${r.previousDatesDiffer?'As of '+fd(r.end)+' · Previous NAV dates vary':fd(r.start)+' – '+fd(r.end)}${r.provisional?' · Some NAVs pending':r.staleSession?' · Awaiting NAVs for '+fd(r.latestHoldingDate):''}</small>`;
+ const label=r.provisional?'Provisional 1D change':r.staleSession?'Last complete 1D change':r.mixed?'Latest available 1D change':'1D change';
+ const dates=r.previousDatesDiffer?'As of '+fd(r.end)+' · Previous NAV dates vary':fd(r.start)+' – '+fd(r.end);
+ return `<span class="day-change-label">${label}</span><strong class="day-change-${direction}">${holdingChangeAmount(r.gain)}${r.pct===null?'':' ('+pc(r.pct)+')'}</strong><small>${dates}${r.mixed&&!r.previousDatesDiffer?' · NAV intervals vary by holding':''}${r.provisional?' · Some NAVs pending':r.staleSession?' · Awaiting NAVs for '+fd(r.latestHoldingDate):''}</small>`;
 }
 
 
