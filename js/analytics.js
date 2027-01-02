@@ -237,13 +237,17 @@ function holdingInvestorChange(h,period){
  if(period==='1D'&&h.type==='mf'){const prior=S.ppx?.[h.name];if(Array.isArray(prior)&&prior[1]<end&&Number.isFinite(prior[0])&&prior[0]>0&&!history.some(r=>r[0]===prior[1]))history=[...history,[prior[1],prior[0]]].sort((a,b)=>a[0].localeCompare(b[0]));}
  if(!/^\d{4}-\d{2}-\d{2}$/.test(end||'')||!Number.isFinite(h.price)||h.price<=0||!Number.isFinite(h.units)||!holdingPeriods.includes(period))return null;
  const tx=S.tx.filter(t=>t.name===h.name&&t.type===h.type).sort((a,b)=>a.date.localeCompare(b.date));
- if(!tx.length||tx.some(t=>t.date>end))return null;
+ if(!tx.length)return null;
  const actions=(S.corporateActions??[]).filter(a=>a.name===h.name&&a.type===h.type);
  if(h.type==='stock'&&actions.length){
   const basis=stockPriceBasis.get(h.name)??'unknown',adjustedThrough=stockPriceCutoff.get(h.name);
   history=history.map(([date,price])=>[date,normalizeHistoricalPrice({date,price,type:h.type,name:h.name,basis,adjustedThrough,actions})]);
  }
- const nav=holdingPeriodChange(history,end,h.price,h.units,period);
+ // FIFO snapshots are explicitly calculated as of the NAV date. Later transactions
+ // must not invalidate an otherwise valid historical daily return.
+ const closing=fifoLedger(tx,end,actions)[0];
+ if(!closing||closing.unmatched>1e-9||closing.rejectedActions?.length||closing.rejectedTransactions?.length)return null;
+ const nav=holdingPeriodChange(history,end,h.price,closing.units,period);
  const target=new Date(end+'T00:00:00Z'),n=parseInt(period),unit=period.slice(-1);
  if(period==='1D')target.setUTCDate(target.getUTCDate()-1);
  else if(unit==='W')target.setUTCDate(target.getUTCDate()-7*n);
@@ -251,15 +255,13 @@ function holdingInvestorChange(h,period){
  const since=nav?.since||target.toISOString().slice(0,10);
  if(!nav&&tx[0].date<=since)return null;
  const days=(Date.parse(end)-Date.parse(since))/86400000;if(days<=0)return null;
- const startLot=fifoLedger(tx,since,actions)[0],closing=fifoLedger(tx,end,actions)[0];
- if(!closing||closing.unmatched>1e-9||closing.rejectedActions?.length||closing.rejectedTransactions?.length)return null;
- if(Math.abs(closing.units-h.units)>Math.max(1e-6,Math.abs(h.units)*1e-8))return null;
+ const startLot=fifoLedger(tx,since,actions)[0];
  const openingUnits=startLot?.units??0;
  const {net,weighted,moneyIn,moneyOut}=financialFeatures.summarizePeriodFlows(closing.flows,since,end,dnum);
  const openingPrice=history.find(([d,p])=>d===since&&Number.isFinite(p)&&p>0)?.[1];
  if(openingUnits>1e-8&&(!nav||!openingPrice))return null;
- const opening=openingUnits*(openingPrice||0),abs=h.units*h.price-opening-net,capital=opening+weighted;
- return {abs,pct:capital>0?abs/capital*100:null,since,capital,opening,net,moneyIn,moneyOut,end};
+ const opening=openingUnits*(openingPrice||0),v1=closing.units*h.price,abs=v1-opening-net,capital=opening+weighted;
+ return {abs,pct:capital>0?abs/capital*100:null,since,capital,opening,net,moneyIn,moneyOut,end,v1,units:closing.units};
 }
 function holdingChangeAmount(v){return (v<0?'−':v>0?'+':'')+'₹'+Math.abs(v).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function isSingleWeekdayInterval(start,end){
