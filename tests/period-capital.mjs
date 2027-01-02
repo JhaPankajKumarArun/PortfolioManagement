@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {calculatePerformance} from '../js/engines/performance.mjs';
 import {readFileSync} from 'node:fs';
+import {fifoLedger} from '../js/engines/ledger.mjs';
+import {summarizePeriodFlows} from '../js/engines/performance.mjs';
 import {runInNewContext} from 'node:vm';
 const start='2025-01-01',end='2025-01-11',dnum=d=>Date.parse(d)/864e5;
 const trade=(name,date,side)=>({name,date,side,type:'stock',price:100,units:1});
@@ -45,6 +47,24 @@ assert.equal(shared.start,'2026-12-10');
 assert.equal(shared.end,'2026-12-11');
 assert.equal(shared.gain,5);
 assert.equal(shared.pct,2.5);
+
+
+const analyticsSource=readFileSync(new URL('../js/analytics.js',import.meta.url),'utf8');
+const periodFn=analyticsSource.slice(analyticsSource.indexOf('function holdingPeriodChange'),analyticsSource.indexOf('function holdingInvestorChange'));
+const investorFn=analyticsSource.slice(analyticsSource.indexOf('function holdingInvestorChange'),analyticsSource.indexOf('function holdingChangeAmount'));
+const dailyInvestorChange=runInNewContext(periodFn+investorFn+'holdingInvestorChange',{
+ holdingPeriods:['1D'],S:{pxd:{FutureTradeFund:'2025-01-11'},tx:[
+  {name:'FutureTradeFund',type:'stock',date:'2025-01-01',side:'buy',units:1,price:100},
+  {name:'FutureTradeFund',type:'stock',date:'2025-01-12',side:'buy',units:1,price:120},
+ ],corporateActions:[]},NH:{},PWH:{FutureTradeFund:[['2025-01-01',100],['2025-01-11',110]]},
+ stockPriceBasis:new Map(),stockPriceCutoff:new Map(),normalizeHistoricalPrice:x=>x.price,
+ fifoLedger,financialFeatures:{summarizePeriodFlows},dnum,
+});
+const futureTradeChange=dailyInvestorChange({name:'FutureTradeFund',type:'stock',valuation:{date:'2025-01-11'},price:110,units:2},'1D');
+assert.ok(futureTradeChange,'A later transaction must not invalidate a historical NAV-date return');
+assert.equal(futureTradeChange.units,1);
+assert.equal(futureTradeChange.v1,110);
+assert.equal(futureTradeChange.gain??futureTradeChange.abs,10);
 
 const observedDaily=runInNewContext(src.slice(src.indexOf('function authoritativeDaily'),src.indexOf('function calendarDayPerformance'))+'authoritativeDaily',{
  today:()=> '2026-12-14',dayAdd:(date,offset)=>new Date(Date.parse(date)+offset*864e5).toISOString().slice(0,10),
