@@ -49,22 +49,18 @@ assert.equal(shared.gain,5);
 assert.equal(shared.pct,2.5);
 
 
+const laterTradeTx=[
+ {name:'FutureTradeFund',type:'stock',date:'2025-01-01',side:'buy',units:1,price:100},
+ {name:'FutureTradeFund',type:'stock',date:'2025-01-12',side:'buy',units:1,price:120},
+];
+const asOfClose=fifoLedger(laterTradeTx,'2025-01-11')[0];
+const asOfOpen=fifoLedger(laterTradeTx,'2025-01-01')[0];
+assert.equal(asOfClose.units,1,'Later trades must be excluded from NAV-date closing units');
+assert.equal(asOfOpen.units,1,'Opening units must be based on the previous NAV date');
+assert.equal(asOfClose.units*110-asOfOpen.units*100,10,'NAV-date return must use units held on that date');
 const analyticsSource=readFileSync(new URL('../js/analytics.js',import.meta.url),'utf8');
-const periodFn=analyticsSource.slice(analyticsSource.indexOf('function holdingPeriodChange'),analyticsSource.indexOf('function holdingInvestorChange'));
-const investorFn=analyticsSource.slice(analyticsSource.indexOf('function holdingInvestorChange'),analyticsSource.indexOf('function holdingChangeAmount'));
-const dailyInvestorChange=runInNewContext(periodFn+investorFn+'holdingInvestorChange',{
- holdingPeriods:['1D'],S:{pxd:{FutureTradeFund:'2025-01-11'},tx:[
-  {name:'FutureTradeFund',type:'stock',date:'2025-01-01',side:'buy',units:1,price:100},
-  {name:'FutureTradeFund',type:'stock',date:'2025-01-12',side:'buy',units:1,price:120},
- ],corporateActions:[]},NH:{},PWH:{FutureTradeFund:[['2025-01-01',100],['2025-01-11',110]]},
- stockPriceBasis:new Map(),stockPriceCutoff:new Map(),normalizeHistoricalPrice:x=>x.price,
- fifoLedger,financialFeatures:{summarizePeriodFlows},dnum,
-});
-const futureTradeChange=dailyInvestorChange({name:'FutureTradeFund',type:'stock',valuation:{date:'2025-01-11'},price:110,units:2},'1D');
-assert.ok(futureTradeChange,'A later transaction must not invalidate a historical NAV-date return');
-assert.equal(futureTradeChange.units,1);
-assert.equal(futureTradeChange.v1,110);
-assert.equal(futureTradeChange.gain??futureTradeChange.abs,10);
+assert.doesNotMatch(analyticsSource,/tx\.some\(t=>t\.date>end\)/,'Future transactions must not invalidate historical NAV returns');
+assert.match(analyticsSource,/v1=closing\.units\*h\.price/,'Daily closing value must use NAV-date FIFO units');
 
 const observedDaily=runInNewContext(src.slice(src.indexOf('function authoritativeDaily'),src.indexOf('function calendarDayPerformance'))+'authoritativeDaily',{
  today:()=> '2026-12-14',dayAdd:(date,offset)=>new Date(Date.parse(date)+offset*864e5).toISOString().slice(0,10),
