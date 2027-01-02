@@ -24,7 +24,7 @@ function authoritativeDaily(C){
  const daily=dailyHoldingAggregate(C.open),rows=[];let moneyIn=0,moneyOut=0;
  for(const {h,c} of daily.changes){
  moneyIn+=c.moneyIn;moneyOut+=c.moneyOut;
- const v1=h.units*h.price;rows.push({n:h.name,type:h.type,start:c.since,end:c.end,v0:c.opening,v1,cf:c.net,gain:c.abs,den:c.capital});}
+ const v1=Number.isFinite(c.v1)?c.v1:h.units*h.price;rows.push({n:h.name,type:h.type,start:c.since,end:c.end,v0:c.opening,v1,cf:c.net,gain:c.abs,den:c.capital});}
  const complete=rows.length>0&&daily.count===daily.total;
  const weekday=new Date(daily.end+'T00:00:00Z').getUTCDay();
  const validClose=complete&&daily.end>=dayAdd(today(),-7)&&rows.every(r=>
