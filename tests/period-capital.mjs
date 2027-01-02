@@ -28,9 +28,11 @@ const renderOverview=runInNewContext(src.slice(src.indexOf('function overviewPer
  performanceToggle:()=>'',dayAdd:()=>start,perfEnd:()=>end,fd:x=>x,sg:String,pc:String,cls:()=>'',
 });
 const mixedMarkup=renderOverview({});
-assert.match(mixedMarkup,/portfolio-wide 1D change is unavailable/);
+assert.match(mixedMarkup,/Latest available 1D change combines each holding/);
 assert.match(mixedMarkup,/data-perf-breakdown/);
-assert.doesNotMatch(mixedMarkup,/1411\.62|0\.02/);
+assert.match(mixedMarkup,/1411\.62/);
+assert.match(mixedMarkup,/0\.02/);
+assert.doesNotMatch(mixedMarkup,/>Unavailable</);
 const renderMixedTile=runInNewContext(src.slice(src.indexOf('function overviewDayChange'),src.indexOf('function performanceReconciliation'))+'overviewDayChange',{
  authoritativeDaily:()=>({hist:false,mixed:true,gain:1411.62,pct:0.02,start:'2026-12-30',end:'2026-12-31',previousDatesDiffer:false}),
  holdingChangeAmount:v=>'₹'+v.toFixed(2),fd:String,pc:v=>v.toFixed(2)+'%',
