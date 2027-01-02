@@ -57,6 +57,19 @@ const observedDaily=runInNewContext(src.slice(src.indexOf('function authoritativ
 })({});
 assert.equal(observedDaily.mixed,false);
 assert.equal(observedDaily.previousDatesDiffer,true);
+
+const ledgerIndependentDaily=runInNewContext(src.slice(src.indexOf('function authoritativeDaily'),src.indexOf('function calendarDayPerformance'))+'authoritativeDaily',{
+ today:()=> '2026-12-14',
+ dayAdd:(date,offset)=>new Date(Date.parse(date)+offset*864e5).toISOString().slice(0,10),
+ sharedDailySession:()=>{throw Error('Validated per-holding NAVs must not be blocked by an unrelated historical ledger warning');},
+ dailyHoldingAggregate:()=>({start:'2026-12-11',end:'2026-12-14',count:1,total:1,gain:25,capital:1000,
+  changes:[{h:{name:'Fund',type:'mf',units:10,price:102.5},c:{since:'2026-12-11',end:'2026-12-14',opening:1000,net:0,abs:25,capital:1000,moneyIn:0,moneyOut:0}}]}),
+})({ledgerValid:false,open:[]});
+assert.equal(ledgerIndependentDaily.hist,false);
+assert.equal(ledgerIndependentDaily.mixed,false);
+assert.equal(ledgerIndependentDaily.gain,25);
+assert.equal(ledgerIndependentDaily.pct,2.5);
+
 assert.equal(observedDaily.rows[0].start,'2026-12-13');
 assert.ok(Math.abs(observedDaily.gain-(4510.7552-4509.9244+95-100))<1e-9);
 
