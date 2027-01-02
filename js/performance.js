@@ -27,7 +27,7 @@ function authoritativeDaily(C){
  const v1=h.units*h.price;rows.push({n:h.name,type:h.type,start:c.since,end:c.end,v0:c.opening,v1,cf:c.net,gain:c.abs,den:c.capital});}
  const complete=rows.length>0&&daily.count===daily.total;
  const weekday=new Date(daily.end+'T00:00:00Z').getUTCDay();
- const validClose=complete&&C.ledgerValid!==false&&daily.end>=dayAdd(today(),-7)&&rows.every(r=>
+ const validClose=complete&&daily.end>=dayAdd(today(),-7)&&rows.every(r=>
   r.end===daily.end&&r.start>=dayAdd(daily.end,weekday===1?-3:weekday===0?-2:-1));
  const closedInWindow=validClose&&C.all?.some(h=>h.units<=1e-9&&h.flows.some(([date])=>date>daily.start&&date<=daily.end));
  const observed=validClose&&!closedInWindow;
